@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.lerp
@@ -51,6 +52,7 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             .height(if (compact) 36.dp else 48.dp)
             .pillShadow(rest = 1f) { t }
             .metalBody(selected = selected) { t }
+            .focusProperties { canFocus = true }
             .onFocusChanged { focused = it.isFocused }
             .holdPress(hold, onHold)
             .clickable(interactionSource = null, indication = null, onClick = hold.unlessHeld(onClick))
