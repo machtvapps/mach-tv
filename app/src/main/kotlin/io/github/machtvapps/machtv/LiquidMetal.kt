@@ -42,9 +42,6 @@ private val PanelStreaks = arrayOf(
 )
 private val CardBody = listOf(Color(0x1AFFFFFF), Color(0x05FFFFFF))
 
-fun markBrush(polished: Boolean): Brush =
-    Brush.verticalGradient(*Array(BodyStops.size) { BodyStops[it] to (if (polished) FocusBody else SelectedBody)[it] })
-
 fun chromeBrush(size: Size): Brush = Brush.sweepGradient(*ChromeStops, center = Offset(size.width / 2, size.height / 2))
 
 fun DrawScope.chromeRim(brush: Brush, width: Float, radius: Float, alpha: Float = 1f) {

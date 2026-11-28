@@ -3,7 +3,6 @@ package io.github.machtvapps.machtv
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,13 +13,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -28,15 +27,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 val TOP_STRIP_HEIGHT = 56.dp
+
+val LocalFreshTab = staticCompositionLocalOf<(Section) -> Unit> { {} }
 
 @Composable
 fun TopStrip(
@@ -51,6 +49,9 @@ fun TopStrip(
     val shown by animateFloatAsState(if (visible) 1f else 0f, tween(FOCUS_MS, easing = OutCubic), label = "strip")
     val home = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
+    val freshTab = LocalFreshTab.current
+    val app = LocalContext.current.applicationContext as MachTvApp
     BackHandler {
         when {
             !focused && !atTop -> onReturn()
@@ -83,37 +84,31 @@ fun TopStrip(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Section.entries.filter { it != Section.Search }.forEach { section ->
+            Section.entries.filter { it != Section.Search && (it != Section.Kids || app.kidsTab) }.forEach { section ->
                 NavPill(
                     text = section.label,
                     selected = section == current,
-                    onClick = { onSection(section) },
+                    onClick = {
+                        freshTab(section)
+                        onSection(section)
+                    },
                     modifier = if (section == Section.Home) Modifier.focusRequester(home) else Modifier,
                 )
             }
         }
-        LogoMark(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
+        NavPill(
+            text = GEAR_GLYPH,
+            selected = false,
+            onClick = { settingsOpen = true },
+            modifier = Modifier.align(Alignment.CenterEnd),
+            glyph = true,
+        )
     }
-}
-
-@Composable
-private fun LogoMark(modifier: Modifier = Modifier) {
-    val silverTile = LocalSlatePalette.current.shadow
-    Box(
-        modifier.size(20.dp).pillShadow(rest = 1f, corner = 5.dp) { 0f }.metalBody(corner = 5.dp) { if (silverTile) 1f else 0f },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.size(12.dp, 7.9.dp)) {
-            val unit = size.width / 46.25f
-            val peak = Path().apply {
-                moveTo(2.75f * unit, 27.5f * unit)
-                lineTo(13f * unit, 2.75f * unit)
-                lineTo(23f * unit, 16.25f * unit)
-                lineTo(33.5f * unit, 6.25f * unit)
-                lineTo(43.5f * unit, 27.75f * unit)
-            }
-            drawPath(peak, markBrush(polished = !silverTile), style = Stroke(5.5f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
+    if (settingsOpen) {
+        SettingsPanel(onClose = {
+            settingsOpen = false
+            if (current == Section.Kids && !app.kidsTab) onSection(Section.Home)
+        })
     }
 }
 

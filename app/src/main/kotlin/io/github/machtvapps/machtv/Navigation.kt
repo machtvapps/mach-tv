@@ -7,10 +7,10 @@ sealed interface Screen {
     data object Home : Screen
     data object Movies : Screen
     data object Series : Screen
+    data object Kids : Screen
     data object Library : Screen
     data object Search : Screen
-    data object Settings : Screen
-    data class SeeAll(val request: ResourceRequest, val title: String) : Screen
+    data class SeeAll(val request: ResourceRequest, val title: String, val animated: Boolean? = null) : Screen
     data class Details(val type: String, val id: String) : Screen
     data class Player(val playback: Playback) : Screen
 }
@@ -20,8 +20,8 @@ enum class Section(val label: String, val screen: Screen) {
     Home("Home", Screen.Home),
     Movies("Movies", Screen.Movies),
     Series("Series", Screen.Series),
+    Kids("Kids", Screen.Kids),
     Library("Library", Screen.Library),
-    Settings("Settings", Screen.Settings),
 }
 
 const val DETAILS_EXTRA = "details"

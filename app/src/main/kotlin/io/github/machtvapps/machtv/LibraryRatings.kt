@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-private const val CINEMETA_ID = "com.linvo.cinemeta"
+const val CINEMETA_ID = "com.linvo.cinemeta"
 
 fun cinemetaMetaUrl(addons: List<AddonDescriptor>, type: String, id: String): String? =
     addons.firstOrNull { it.manifest.id == CINEMETA_ID }

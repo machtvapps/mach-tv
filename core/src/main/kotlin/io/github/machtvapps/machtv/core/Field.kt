@@ -11,6 +11,7 @@ enum class Field(val key: String) {
     SERIES("series"),
     CATALOG("catalog"),
     SEARCH("search"),
+    KIDS("kids"),
     LOCAL_SEARCH("local_search"),
     LIBRARY("library"),
 }

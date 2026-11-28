@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
@@ -45,7 +46,7 @@ fun Modifier.pillShadow(rest: Float, corner: Dp? = null, focus: () -> Float): Mo
 fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false, selected: Boolean = false, glyph: Boolean = false, onHold: (() -> Unit)? = null) {
     var focused by remember { mutableStateOf(false) }
     val hold = remember { HoldState() }
-    val t by animateFloatAsState(if (focused) 1f else 0f, tween(FOCUS_MS, easing = OutCubic), label = "pill")
+    val t by animateFloatAsState(if (focused && LocalWindowInfo.current.isWindowFocused) 1f else 0f, tween(FOCUS_MS, easing = OutCubic), label = "pill")
     val style = if (glyph) MachText.navGlyph else if (compact) MachText.navPill else MachText.pill
     Box(
         modifier

@@ -41,14 +41,14 @@ class SeeAllCache {
 }
 
 @Composable
-fun SeeAllScreen(core: Core, request: ResourceRequest, title: String, onDetails: (type: String, id: String) -> Unit) {
+fun SeeAllScreen(core: Core, request: ResourceRequest, title: String, animated: Boolean?, onDetails: (type: String, id: String) -> Unit) {
     val app = LocalContext.current.applicationContext as MachTvApp
     val posters by app.rows.seeAll.collectAsState()
     LaunchedEffect(request) {
         if (core.catalog.value?.selected?.request != request) core.dispatch(Action.LoadCatalogWithFilters(request), Field.CATALOG)
     }
     val current = posters.takeIf { it.request == request }
-    val items = current?.items.orEmpty()
+    val items = current?.items.orEmpty().filter { animatedMatches(it.genres, animated) }
     val message = when {
         current?.first == "Err" -> "This catalog didn't load."
         current?.first == "Ready" && items.isEmpty() -> "Nothing here."

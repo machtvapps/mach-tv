@@ -26,6 +26,7 @@ fun parseTheme(key: String?): AppTheme = AppTheme.entries.firstOrNull { it.key =
 
 val LocalAppTheme = staticCompositionLocalOf { AppTheme.Dark }
 val LocalWatched = staticCompositionLocalOf { emptySet<String>() }
+val LocalLibrary = staticCompositionLocalOf { emptySet<String>() }
 
 val LocalSlatePalette = staticCompositionLocalOf { WhiteInk }
 

@@ -9,8 +9,6 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -131,17 +129,19 @@ fun BackupScreen(core: Core) {
         }
     }
     SettingsPage(blocked = busy) {
-        BasicText("A backup holds your addons and your library, with watched state and progress.", style = MachText.body.onSlate())
-        Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            PillButton("Export", {
-                returnTo = exportFocus
-                startExport()
-            }, Modifier.focusRequester(exportFocus))
-            PillButton("Import", {
-                returnTo = importFocus
-                picker.launch(arrayOf("application/json"))
-            }, Modifier.focusRequester(importFocus))
-        }
-        status?.let { BasicText(it, style = MachText.rowTitle.onSlate(), modifier = Modifier.padding(top = 24.dp)) }
+        BasicText(
+            "A backup holds your addons and your library, with watched state and progress.",
+            style = MachText.body.onSlate(),
+            modifier = Modifier.padding(horizontal = 8.dp),
+        )
+        PanelRow("Export", {
+            returnTo = exportFocus
+            startExport()
+        }, Modifier.focusRequester(exportFocus), glyph = EXPORT_GLYPH)
+        PanelRow("Import", {
+            returnTo = importFocus
+            picker.launch(arrayOf("application/json"))
+        }, Modifier.focusRequester(importFocus), glyph = IMPORT_GLYPH)
+        status?.let { BasicText(it, style = MachText.rowTitle.onSlate(), modifier = Modifier.padding(start = 8.dp, top = 16.dp, end = 8.dp)) }
     }
 }

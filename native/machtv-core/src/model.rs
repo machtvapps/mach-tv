@@ -28,6 +28,7 @@ pub struct MachTvModel {
     pub series: TypeBoard,
     pub catalog: CatalogWithFilters<MetaItemPreview>,
     pub search: CatalogsWithExtra,
+    pub kids: CatalogsWithExtra,
     pub local_search: LocalSearch,
     pub library: LibraryWithFilters<NotRemovedFilter>,
 }
@@ -49,6 +50,7 @@ impl MachTvModel {
             series: Default::default(),
             catalog,
             search: Default::default(),
+            kids: Default::default(),
             local_search,
             library,
         }
@@ -75,6 +77,7 @@ impl MachTvModel {
             MachTvModelField::Series => serde_json::to_string(&self.series),
             MachTvModelField::Catalog => serde_json::to_string(&self.catalog),
             MachTvModelField::Search => serde_json::to_string(&self.search),
+            MachTvModelField::Kids => serde_json::to_string(&self.kids),
             MachTvModelField::LocalSearch => serde_json::to_string(&serde_json::json!({
                 "searchResults": &self.local_search.search_results,
                 "ready": matches!(self.local_search.latest_records, Some(Loadable::Ready(_))),

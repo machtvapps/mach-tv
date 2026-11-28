@@ -4,7 +4,12 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -14,11 +19,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 private sealed interface UpdateState {
@@ -32,7 +42,7 @@ private sealed interface UpdateState {
 }
 
 @Composable
-fun UpdatesScreen() {
+fun AboutPage() {
     val context = LocalContext.current
     val app = context.applicationContext as MachTvApp
     val scope = rememberCoroutineScope()
@@ -48,8 +58,10 @@ fun UpdatesScreen() {
         }
     }
     LaunchedEffect(release) {
-        withFrameNanos { }
-        if (release != null) download.requestFocus() else check.requestFocus()
+        if (release != null) {
+            withFrameNanos { }
+            download.requestFocus()
+        }
     }
     fun checkNow() {
         state = UpdateState.Checking
@@ -93,18 +105,38 @@ fun UpdatesScreen() {
         is UpdateState.Failed -> current.message
     }
     SettingsPage(blocked = false) {
-        BasicText("Installed version ${BuildConfig.VERSION_NAME}", style = MachText.body.onSlate())
-        PillButton("Check for updates", ::checkNow, Modifier.padding(top = 16.dp).focusRequester(check))
-        message?.let { BasicText(it, style = MachText.rowTitle.onSlate(), modifier = Modifier.padding(top = 24.dp)) }
+        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                painterResource(R.mipmap.ic_launcher),
+                contentDescription = null,
+                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)),
+            )
+            Column(Modifier.padding(start = 24.dp)) {
+                BasicText("Mach TV", style = MachText.panelTitle.copy(fontWeight = FontWeight.Normal, fontSize = 24.sp))
+                BasicText("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MachText.body)
+                BasicText("By terminalis", style = MachText.small, modifier = Modifier.padding(top = 18.dp))
+            }
+        }
+        BasicText(
+            "Mach TV is a media center for Android TV, built on stremio-core.\n\nSource code available at https://github.com/machtvapps/mach-tv.",
+            style = MachText.body,
+            modifier = Modifier.padding(start = 8.dp, top = 16.dp, end = 8.dp, bottom = 8.dp),
+        )
+        PanelRow("Check for updates", ::checkNow, Modifier.focusRequester(check), glyph = UPDATES_GLYPH)
+        message?.let { BasicText(it, style = MachText.rowTitle, modifier = Modifier.padding(start = 8.dp, top = 16.dp, end = 8.dp)) }
         release?.let { update ->
-            if (update.notes.isNotEmpty()) BasicText(update.notes, style = MachText.body.onSlate(), modifier = Modifier.padding(top = 12.dp))
-            PillButton("Download and install", { install(update) }, Modifier.padding(top = 16.dp).focusRequester(download))
+            if (update.notes.isNotEmpty()) {
+                BasicText("What's new", style = MachText.rowTitle, modifier = Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp))
+                BasicText(update.notes, style = MachText.body, modifier = Modifier.padding(horizontal = 8.dp))
+            }
+            PanelRow("Download and install", { install(update) }, Modifier.focusRequester(download), glyph = DOWNLOAD_GLYPH)
         }
         if (state == UpdateState.NeedsPermission) {
-            PillButton(
+            PanelRow(
                 "Allow installs",
                 { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))) },
-                Modifier.padding(top = 16.dp).focusRequester(allow),
+                Modifier.focusRequester(allow),
+                glyph = ALLOW_GLYPH,
             )
         }
     }

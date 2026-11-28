@@ -37,8 +37,10 @@ fun metahubLogo(id: String): String? =
 
 fun imdbRating(links: List<MetaLink>): String? = links.firstOrNull { it.category == "imdb" }?.name?.takeIf { it.isNotBlank() }
 
+fun metaGenres(links: List<MetaLink>): List<String> = links.filter { it.category == "Genres" }.map { it.name }
+
 fun cardFacts(links: List<MetaLink>, releaseInfo: String?, runtime: String?): String = listOfNotNull(
-    links.filter { it.category == "Genres" }.take(2).joinToString(", ") { it.name }.ifEmpty { null },
+    metaGenres(links).take(2).joinToString(", ").ifEmpty { null },
     releaseInfo?.ifBlank { null },
     runtime?.ifBlank { null },
 ).joinToString(" · ")

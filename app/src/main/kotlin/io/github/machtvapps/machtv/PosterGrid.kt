@@ -40,9 +40,17 @@ val POSTER_WIDTH = 120.dp
 val POSTER_HEIGHT = 180.dp
 const val GRID_COLUMNS = 6
 
-data class PosterItem(val id: String, val type: String, val name: String, val poster: String?, val badge: String? = null, val rating: String? = null)
+data class PosterItem(
+    val id: String,
+    val type: String,
+    val name: String,
+    val poster: String?,
+    val badge: String? = null,
+    val rating: String? = null,
+    val genres: List<String> = emptyList(),
+)
 
-fun metaPoster(meta: MetaPreview): PosterItem = PosterItem(meta.id, meta.type, meta.name, meta.poster, rating = imdbRating(meta.links))
+fun metaPoster(meta: MetaPreview): PosterItem = PosterItem(meta.id, meta.type, meta.name, meta.poster, rating = imdbRating(meta.links), genres = metaGenres(meta.links))
 
 fun nearEnd(index: Int, count: Int, columns: Int = GRID_COLUMNS): Boolean = index >= count - 2 * columns
 
@@ -53,6 +61,7 @@ private val GridMemorySaver = listSaver<GridMemory, String?>({ listOf(it.item) }
 @Composable
 fun PosterCard(item: PosterItem, onClick: () -> Unit, onFocused: () -> Unit, modifier: Modifier = Modifier) {
     val hold = remember { HoldState() }
+    var menu by remember { mutableStateOf(false) }
     ZoomFrame(
         width = POSTER_WIDTH,
         height = POSTER_HEIGHT,
@@ -61,7 +70,7 @@ fun PosterCard(item: PosterItem, onClick: () -> Unit, onFocused: () -> Unit, mod
         lift = 4.dp,
         pressedScale = 0.97f,
         onClick = hold.unlessHeld(onClick),
-        modifier = modifier.holdPress(hold, movieWatchedToggle(item.id, item.type, item.name, item.poster)),
+        modifier = modifier.holdPress(hold) { menu = true },
         onFocused = onFocused,
     ) {
         Box(Modifier.fillMaxSize().background(TileSurface)) {
@@ -77,6 +86,7 @@ fun PosterCard(item: PosterItem, onClick: () -> Unit, onFocused: () -> Unit, mod
             }
             item.rating?.let { RatingBadge(it, Modifier.align(Alignment.TopStart).padding(8.dp)) }
             if (item.id in LocalWatched.current) WatchedBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
+            if (menu) PosterMenu(item.id, item.type, item.name, item.poster, null) { menu = false }
             item.badge?.let {
                 BasicText(
                     it,

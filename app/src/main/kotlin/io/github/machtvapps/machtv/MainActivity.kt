@@ -31,7 +31,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val ctx by core.ctx.collectAsState()
             val watched = remember(ctx?.watched) { ctx?.watched.orEmpty().toSet() }
-            CompositionLocalProvider(LocalAppTheme provides app.theme, LocalWatched provides watched) {
+            val library = remember(ctx?.library) { ctx?.library.orEmpty().map { it.id }.toSet() }
+            CompositionLocalProvider(LocalAppTheme provides app.theme, LocalWatched provides watched, LocalLibrary provides library) {
                 Root(core, navigator)
             }
         }
@@ -48,6 +49,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private val FRESH_TABS = mapOf(Section.Home to "home", Section.Movies to "movies", Section.Series to "series", Section.Kids to "kids")
+
 @Composable
 fun Root(core: Core, navigator: Navigator) {
     val saved = rememberSaveableStateHolder()
@@ -61,19 +64,22 @@ fun Root(core: Core, navigator: Navigator) {
     val onSeeAll: (ResourceRequest, String) -> Unit = { request, title -> navigator.push(Screen.SeeAll(request, title)) }
     val screen = navigator.top
     val palette = if (screen is Screen.Details || screen is Screen.Player) WhiteInk else LocalAppTheme.current.palette
-    CompositionLocalProvider(LocalSlatePalette provides palette) {
+    val freshTab: (Section) -> Unit = { section -> FRESH_TABS[section]?.let(saved::removeState) }
+    CompositionLocalProvider(LocalSlatePalette provides palette, LocalFreshTab provides freshTab) {
         when (screen) {
             Screen.Home -> saved.SaveableStateProvider("home") { HomeScreen(core, onDetails, onSection, onExit, onSeeAll) }
             Screen.Movies -> saved.SaveableStateProvider("movies") { TypeBoardScreen(core, "movie", onDetails, onSection, onExit) }
             Screen.Series -> saved.SaveableStateProvider("series") { TypeBoardScreen(core, "series", onDetails, onSection, onExit) }
+            Screen.Kids -> saved.SaveableStateProvider("kids") {
+                KidsScreen(core, onDetails, onSection, onExit) { request, title, animated -> navigator.push(Screen.SeeAll(request, title, animated)) }
+            }
             Screen.Library -> saved.SaveableStateProvider("library") { LibraryScreen(core, onDetails, onSection, onExit) }
             Screen.Search -> saved.SaveableStateProvider("search") { SearchScreen(core, onDetails, onSection, onExit, onSeeAll) }
-            is Screen.SeeAll -> saved.SaveableStateProvider("see-all|${rowKey(screen.request)}") {
-                SeeAllScreen(core, screen.request, screen.title, onDetails)
+            is Screen.SeeAll -> saved.SaveableStateProvider("see-all|${rowKey(screen.request)}|${screen.animated}") {
+                SeeAllScreen(core, screen.request, screen.title, screen.animated, onDetails)
             }
             is Screen.Details -> DetailsScreen(core, screen.type, screen.id, onPlay = onPlay)
             is Screen.Player -> PlayerScreen(core, screen.playback)
-            Screen.Settings -> saved.SaveableStateProvider("settings") { SettingsScreen(core, onSection, onExit) }
         }
     }
     if (exiting) {

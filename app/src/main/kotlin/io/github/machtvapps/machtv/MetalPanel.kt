@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
@@ -36,8 +37,8 @@ fun MetalPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
 }
 
 @Composable
-fun FocusRow(onClick: () -> Unit, modifier: Modifier = Modifier, polished: Boolean = false, content: @Composable RowScope.() -> Unit) {
-    MetalRow(onClick, modifier, rest = false, polished = polished, content = content)
+fun FocusRow(onClick: () -> Unit, modifier: Modifier = Modifier, polished: Boolean = false, compact: Boolean = false, content: @Composable RowScope.() -> Unit) {
+    MetalRow(onClick, modifier, rest = false, polished = polished, compact = compact, content = content)
 }
 
 @Composable
@@ -59,17 +60,18 @@ private fun Modifier.inkTint(focus: () -> Float): Modifier = drawWithContent {
 }
 
 @Composable
-private fun MetalRow(onClick: () -> Unit, modifier: Modifier, rest: Boolean, polished: Boolean, content: @Composable RowScope.() -> Unit) {
+private fun MetalRow(onClick: () -> Unit, modifier: Modifier, rest: Boolean, polished: Boolean, compact: Boolean = false, content: @Composable RowScope.() -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val t by animateFloatAsState(if (focused) 1f else 0f, tween(FOCUS_MS, easing = OutCubic), label = "row")
+    val shown = focused && LocalWindowInfo.current.isWindowFocused
+    val t by animateFloatAsState(if (shown) 1f else 0f, tween(FOCUS_MS, easing = OutCubic), label = "row")
     Row(
         modifier
             .fillMaxWidth()
-            .then(if (polished) Modifier.metalBody(corner = 12.dp, rest = rest) { t } else Modifier.metalCard(focused, rest))
+            .then(if (polished) Modifier.metalBody(corner = 12.dp, rest = rest) { t } else Modifier.metalCard(shown, rest))
             .onFocusChanged { focused = it.isFocused }
             .clickable(interactionSource = null, indication = null, onClick = onClick)
             .then(if (polished) Modifier.inkTint { t } else Modifier)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )

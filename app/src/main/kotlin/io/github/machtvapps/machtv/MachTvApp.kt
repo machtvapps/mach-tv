@@ -22,6 +22,7 @@ import kotlinx.serialization.json.put
 
 private const val DEFAULT_CACHE_BYTES = 5L * 1024 * 1024 * 1024
 private const val THEME_KEY = "theme"
+private const val KIDS_TAB_KEY = "kids_tab"
 
 class MachTvApp : Application() {
     lateinit var core: Core
@@ -32,6 +33,8 @@ class MachTvApp : Application() {
     private val settings by lazy { getSharedPreferences("app_settings", Context.MODE_PRIVATE) }
     var theme by mutableStateOf(AppTheme.Dark)
         private set
+    var kidsTab by mutableStateOf(true)
+        private set
     val libraryFacts = mutableStateMapOf<String, MetaFacts>()
     lateinit var rows: BoardRowFlows
         private set
@@ -39,6 +42,7 @@ class MachTvApp : Application() {
     override fun onCreate() {
         super.onCreate()
         theme = parseTheme(settings.getString(THEME_KEY, null))
+        kidsTab = settings.getBoolean(KIDS_TAB_KEY, true)
         core = Core.start(filesDir)
         rows = BoardRowFlows(core, scope)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) HomeScreenChannels(this, core).publishIn(scope)
@@ -47,6 +51,11 @@ class MachTvApp : Application() {
     fun chooseTheme(choice: AppTheme) {
         theme = choice
         settings.edit().putString(THEME_KEY, choice.key).apply()
+    }
+
+    fun showKidsTab(on: Boolean) {
+        kidsTab = on
+        settings.edit().putBoolean(KIDS_TAB_KEY, on).apply()
     }
 
     suspend fun startEngine(): String =

@@ -19,6 +19,9 @@ class BoardRowFlows(core: Core, scope: CoroutineScope) {
     val movies = core.movies.rowsIn(core.ctx, scope, ::typeRowTitle)
     val series = core.series.rowsIn(core.ctx, scope, ::typeRowTitle)
     val search = core.search.rowsIn(core.ctx, scope, ::searchRowTitle)
+    val kids = combine(core.kids, core.ctx) { board, state ->
+        kidsRows(board, state?.profile?.addons.orEmpty().firstOrNull { it.manifest.id == CINEMETA_ID }?.transportUrl)
+    }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyList())
     val seeAll: StateFlow<SeeAllPosters> = SeeAllCache().let { cache ->
         core.catalog.map(cache::posters).flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, SeeAllPosters(null, null, emptyList()))
     }

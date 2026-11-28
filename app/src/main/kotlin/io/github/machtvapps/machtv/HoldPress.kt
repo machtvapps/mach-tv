@@ -4,9 +4,7 @@ import android.view.KeyEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalViewConfiguration
-import io.github.machtvapps.machtv.core.Action
 import io.github.machtvapps.machtv.core.MetaVideo
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -48,12 +46,4 @@ fun posterMeta(id: String, type: String, name: String, poster: String?): JsonObj
 fun seasonWatched(videos: List<MetaVideo>, season: Int, watched: List<String>): Boolean {
     val episodes = videos.filter { it.season == season }
     return episodes.isNotEmpty() && episodes.all { it.id in watched }
-}
-
-@Composable
-fun movieWatchedToggle(id: String, type: String, name: String, poster: String?): (() -> Unit)? {
-    if (type != "movie") return null
-    val core = (LocalContext.current.applicationContext as MachTvApp).core
-    val watched = id in LocalWatched.current
-    return { core.dispatch(Action.MarkWatched(posterMeta(id, type, name, poster), !watched)) }
 }

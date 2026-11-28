@@ -1,53 +1,38 @@
 package io.github.machtvapps.machtv
 
-import android.view.KeyEvent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import coil3.compose.AsyncImage
 
 val ROW_POSTER_WIDTH = 160.dp
@@ -70,9 +55,8 @@ fun PosterCard(
     val art = if (wide) item.backdrop ?: item.poster else item.poster
     var focused by remember { mutableStateOf(false) }
     val t by animateFloatAsState(if (focused) 1f else 0f, tween(FOCUS_MS, easing = OutCubic), label = "poster")
-    var asking by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     val hold = remember { HoldState() }
-    val markWatched = movieWatchedToggle(item.id, item.type, item.title, item.poster)
     Box(
         modifier
             .size(if (wide) ROW_WIDE_WIDTH else ROW_POSTER_WIDTH, if (wide) ROW_WIDE_HEIGHT else ROW_POSTER_HEIGHT)
@@ -80,7 +64,7 @@ fun PosterCard(
                 focused = it.isFocused
                 if (it.isFocused) onFocused()
             }
-            .holdPress(hold, if (onRemove != null) ({ asking = true }) else markWatched)
+            .holdPress(hold) { menu = true }
             .clickable(interactionSource = null, indication = null, onClick = hold.unlessHeld(onClick))
             .drawWithContent {
                 drawContent()
@@ -131,15 +115,7 @@ fun PosterCard(
         }
         item.rating?.let { RatingBadge(it, Modifier.align(Alignment.TopStart).padding(8.dp)) }
         if (!wide && item.id in LocalWatched.current) WatchedBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
-        if (asking && onRemove != null) {
-            RemoveTooltip(
-                onRemove = {
-                    asking = false
-                    onRemove()
-                },
-                onDismiss = { asking = false },
-            )
-        }
+        if (menu) PosterMenu(item.id, item.type, item.title, item.poster, onRemove) { menu = false }
     }
 }
 
@@ -161,43 +137,6 @@ fun SeeAllCard(onClick: () -> Unit, onFocused: () -> Unit, modifier: Modifier = 
             BasicText(EYE_GLYPH, style = MachText.navGlyph.copy(fontSize = 36.sp))
             BasicText("Show all", style = MachText.rowTitle, modifier = Modifier.padding(top = 10.dp))
         }
-    }
-}
-
-private class PosterFoot(private val gap: Int) : PopupPositionProvider {
-    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset =
-        IntOffset(anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2, anchorBounds.bottom - gap - popupContentSize.height)
-}
-
-@Composable
-private fun RemoveTooltip(onRemove: () -> Unit, onDismiss: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    val gap = with(LocalDensity.current) { 24.dp.roundToPx() }
-    var pressed by remember { mutableStateOf(false) }
-    Popup(popupPositionProvider = remember(gap) { PosterFoot(gap) }, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
-        LaunchedEffect(Unit) {
-            withFrameNanos { }
-            focus.requestFocus()
-        }
-        BasicText(
-            "Dismiss",
-            style = MachText.navPill.copy(color = MetalInk),
-            modifier = Modifier
-                .focusRequester(focus)
-                .onPreviewKeyEvent { event ->
-                    val key = event.nativeKeyEvent
-                    when {
-                        key.keyCode == KeyEvent.KEYCODE_BACK -> return@onPreviewKeyEvent false
-                        key.keyCode !in OkKeys -> if (key.action == KeyEvent.ACTION_DOWN) onDismiss()
-                        key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0 -> pressed = true
-                        key.action == KeyEvent.ACTION_UP && pressed -> onRemove()
-                    }
-                    true
-                }
-                .focusable()
-                .metalBody(rest = false) { 1f }
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-        )
     }
 }
 
