@@ -99,8 +99,8 @@ private enum class SettingsMenu(val label: String, val glyph: String, val divide
     Subtitles("Subtitles & audio", SUBTITLES_GLYPH),
     Engine("Streaming engine", ENGINE_GLYPH),
     Appearance("Appearance", THEME_GLYPH),
-    Backup("Backup", BACKUP_GLYPH),
-    About("About Mach TV", INFO_GLYPH, divided = true),
+    Backup("Backup", BACKUP_GLYPH, divided = true),
+    About("About Mach TV", INFO_GLYPH),
 }
 
 private fun Easing.over(t: Float, from: Float, to: Float) = transform(((t - from) / (to - from)).coerceIn(0f, 1f))
