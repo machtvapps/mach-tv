@@ -26,7 +26,7 @@ fun ChoicePanel(title: String, options: List<String>, selected: Int, onPick: (In
             withFrameNanos { }
             current.requestFocus()
         }
-        MetalPanel(Modifier.width(420.dp)) {
+        MetalPanel(Modifier.width(340.dp)) {
             BasicText(title, style = MachText.panelTitle)
             LazyColumn(state = listState, modifier = Modifier.padding(top = 16.dp).heightIn(max = 360.dp)) {
                 itemsIndexed(options) { index, option ->
