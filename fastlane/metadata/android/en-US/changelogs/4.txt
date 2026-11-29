@@ -1,0 +1,9 @@
+New: a Kids tab between Series and Library, with Featured, Animated and Family rows. Hide it in Settings → Appearance.
+
+New: Settings opens from the cog in the top bar as a side panel.
+
+New: hold OK on a poster to add it to or remove it from your library, mark it watched or unwatched, or dismiss it from Continue watching.
+
+New: Movies and Series have Genre and Year menus in place of the row of genre buttons.
+
+Changed: opening a tab from the top bar starts it fresh on its billboard.
