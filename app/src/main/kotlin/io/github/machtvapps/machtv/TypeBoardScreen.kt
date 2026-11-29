@@ -40,6 +40,19 @@ private const val BILLBOARD_ITEM = "billboard"
 private const val FILTERS_ITEM = "filters"
 private val BILLBOARD_OUTSET = 6.dp
 
+private enum class FilterMenu(val title: String) {
+    Catalogs("Catalogs"),
+    Genre("Genre"),
+    Year("Year"),
+    ;
+
+    fun group(filters: TypeFilters): List<TypeFilter> = when (this) {
+        Catalogs -> filters.catalogs
+        Genre -> filters.genres
+        Year -> filters.years
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TypeBoardScreen(
@@ -53,9 +66,13 @@ fun TypeBoardScreen(
     val app = LocalContext.current.applicationContext as MachTvApp
     val rows by (if (movies) app.rows.movies else app.rows.series).collectAsState()
     val posters by app.rows.seeAll.collectAsState()
-    val filters = remember(rows) { typeFilters(rows) }
+    val ctx by core.ctx.collectAsState()
+    val cinemeta = ctx?.profile?.addons.orEmpty().firstOrNull { it.manifest.id == CINEMETA_ID }?.transportUrl
+    val filters = remember(rows, cinemeta) { typeFilters(rows, cinemeta) }
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
-    val filter = filters.firstOrNull { it.key == picked } ?: filters.firstOrNull()
+    val filter = filters.all.firstOrNull { it.key == picked } ?: filters.pills.firstOrNull()
+    var menu by remember { mutableStateOf<FilterMenu?>(null) }
+    val menuFocus = remember { FilterMenu.entries.associateWith { FocusRequester() } }
     val request = filter?.request
     var headerFocused by remember { mutableStateOf(true) }
     var billboardFocused by remember { mutableStateOf(false) }
@@ -143,14 +160,43 @@ fun TypeBoardScreen(
                             }
                             .focusRestorer(pickedFocus),
                     ) {
-                        items(filters, key = { it.key }) { item ->
+                        items(filters.pills, key = { it.key }) { item ->
                             val chosen = item.key == filter?.key
                             PillButton(item.label, { picked = item.key }, if (chosen) Modifier.focusRequester(pickedFocus) else Modifier, compact = true, selected = chosen)
+                        }
+                        FilterMenu.entries.filter { it != FilterMenu.Catalogs || filters.catalogs.isNotEmpty() }.forEach { entry ->
+                            item(key = entry.name) {
+                                val chosen = entry.group(filters).firstOrNull { it.key == filter?.key }
+                                PillButton(
+                                    chosen?.label ?: entry.title,
+                                    { menu = entry },
+                                    Modifier.focusRequester(menuFocus.getValue(entry)).then(if (chosen != null) Modifier.focusRequester(pickedFocus) else Modifier),
+                                    compact = true,
+                                    selected = chosen != null,
+                                )
+                            }
                         }
                     }
                 }
             }
         }
         }
+    }
+    menu?.let { open ->
+        val group = open.group(filters)
+        val close: () -> Unit = {
+            menu = null
+            menuFocus.getValue(open).requestFocus()
+        }
+        ChoicePanel(
+            title = open.title,
+            options = listOf("Default") + group.map { it.label },
+            selected = group.indexOfFirst { it.key == filter?.key } + 1,
+            onPick = { index ->
+                picked = group.getOrNull(index - 1)?.key
+                close()
+            },
+            onClose = close,
+        )
     }
 }

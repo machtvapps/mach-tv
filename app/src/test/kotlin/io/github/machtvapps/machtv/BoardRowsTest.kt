@@ -137,17 +137,47 @@ class BoardRowsTest {
         assertEquals("Cinemeta · Series", searchRowTitle(listOf(cinemeta), request("series", "top", "search" to "pioneer")))
     }
 
+    private val cinemetaBase = "https://cinemeta/manifest.json"
+    private val streamingBase = "https://streaming/manifest.json"
+
+    private fun filterRow(base: String, id: String, title: String, genre: String? = null): BoardRow {
+        val request = ResourceRequest(base, ResourcePath("catalog", "movie", id, listOfNotNull(genre?.let { ExtraValue("genre", it) })))
+        return BoardRow(rowKey(request), title, emptyList(), request)
+    }
+
+    private val filterRows = listOf(
+        filterRow(cinemetaBase, "top", "Popular"),
+        filterRow(cinemetaBase, "imdbRating", "Featured"),
+        filterRow(streamingBase, "nfx", "Netflix"),
+        filterRow(cinemetaBase, "year", "New in 2026", "2026"),
+        filterRow(cinemetaBase, "year", "New in 1995", "1995"),
+        filterRow(cinemetaBase, "top", "Action", "Action"),
+        filterRow(cinemetaBase, "top", "Comedy", "Comedy"),
+    )
+
     @Test
-    fun typeFiltersPutNewAfterTheWholeCatalogsAndKeepTheRowOrder() {
-        fun row(id: String, title: String, genre: String? = null) = BoardRow(
-            "$id|$genre",
-            title,
-            emptyList(),
-            ResourceRequest("https://cinemeta/manifest.json", ResourcePath("catalog", "movie", id, listOfNotNull(genre?.let { ExtraValue("genre", it) }))),
-        )
-        val filters = typeFilters(listOf(row("top", "Popular"), row("year", "New in 2026", "2026"), row("imdbRating", "Featured"), row("top", "Action", "Action")))
-        assertEquals(listOf("Popular", "Featured", "New", "Action"), filters.map { it.label })
-        assertEquals("year", filters[2].request.path.id)
+    fun typeFiltersGroupPillsCatalogsGenresAndYears() {
+        val filters = typeFilters(filterRows, cinemetaBase)
+        assertEquals(listOf("Popular", "Featured", "New"), filters.pills.map { it.label })
+        assertEquals(listOf("Netflix"), filters.catalogs.map { it.label })
+        assertEquals(listOf("Action", "Comedy"), filters.genres.map { it.label })
+        assertEquals(listOf("2026", "1995"), filters.years.map { it.label })
+        assertEquals(filterRows[3].request, filters.pills[2].request)
+    }
+
+    @Test
+    fun newPillAndNewestYearAreDistinctFilters() {
+        val filters = typeFilters(filterRows, cinemetaBase)
+        assertEquals(filters.years[0].request, filters.pills[2].request)
+        assertTrue(filters.pills[2].key != filters.years[0].key)
+        assertEquals(filters.all.size, filters.all.map { it.key }.distinct().size)
+    }
+
+    @Test
+    fun typeFiltersWithoutOtherAddonsHaveNoCatalogs() {
+        val filters = typeFilters(filterRows.filter { it.request?.base == cinemetaBase }, cinemetaBase)
+        assertTrue(filters.catalogs.isEmpty())
+        assertEquals(listOf("Popular", "Featured", "New"), filters.pills.map { it.label })
     }
 
     @Test

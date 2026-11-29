@@ -1,6 +1,7 @@
 use std::ops::Range;
 
 use chrono::Datelike;
+
 use futures::FutureExt;
 use serde::Serialize;
 use stremio_core::constants::{CATALOG_RESOURCE_NAME, CINEMETA_URL};
@@ -159,28 +160,23 @@ pub fn plan(selected: &Option<Selected>, profile: &Profile, year: i32) -> Vec<Re
             .iter()
             .find(|catalog| catalog.id == id && catalog.r#type == *r#type)
     };
-    if catalog(NEW_CATALOG_ID).is_some() {
-        requests.push(genre_request(
-            &cinemeta.transport_url,
-            r#type,
-            NEW_CATALOG_ID,
-            &year.to_string(),
-        ));
-    }
-    if let Some(top) = catalog(GENRE_CATALOG_ID) {
-        let genres: Vec<String> = top
+    let current = year.to_string();
+    for id in [NEW_CATALOG_ID, GENRE_CATALOG_ID] {
+        let Some(found) = catalog(id) else {
+            continue;
+        };
+        let options = found
             .extra
             .iter()
             .filter(|prop| prop.name == GENRE_EXTRA_NAME)
-            .flat_map(|prop| prop.options.clone())
-            .collect();
-        for genre in genres {
-            requests.push(genre_request(
-                &cinemeta.transport_url,
-                r#type,
-                GENRE_CATALOG_ID,
-                &genre,
-            ));
+            .flat_map(|prop| prop.options.clone());
+        let values: Vec<String> = if id == NEW_CATALOG_ID {
+            std::iter::once(current.clone()).chain(options.filter(|value| *value != current)).collect()
+        } else {
+            options.collect()
+        };
+        for value in values {
+            requests.push(genre_request(&cinemeta.transport_url, r#type, id, &value));
         }
     }
     requests
@@ -278,7 +274,7 @@ mod tests {
         )
     }
 
-    fn cinemeta_genres(profile: &Profile, r#type: &str) -> Vec<String> {
+    fn cinemeta_options(profile: &Profile, r#type: &str, catalog_id: &str) -> Vec<String> {
         let cinemeta = profile
             .addons
             .iter()
@@ -288,7 +284,7 @@ mod tests {
             .manifest
             .catalogs
             .iter()
-            .find(|catalog| catalog.id == GENRE_CATALOG_ID && catalog.r#type == r#type)
+            .find(|catalog| catalog.id == catalog_id && catalog.r#type == r#type)
             .unwrap()
             .extra
             .iter()
@@ -298,27 +294,36 @@ mod tests {
     }
 
     #[test]
-    fn plan_lists_type_catalogs_then_new_then_genres() {
+    fn plan_lists_type_catalogs_then_years_then_genres() {
         let profile = seeded_profile();
         for r#type in ["movie", "series"] {
             let rows: Vec<_> = plan(&selected(r#type), &profile, 2026).iter().map(row).collect();
-            let genres = cinemeta_genres(&profile, r#type);
+            let years = cinemeta_options(&profile, r#type, NEW_CATALOG_ID);
+            let genres = cinemeta_options(&profile, r#type, GENRE_CATALOG_ID);
+            assert_eq!(years.first().map(String::as_str), Some("2026"));
             assert!(!genres.is_empty());
-            let mut expected = vec![
-                ("top".to_owned(), vec![]),
-                ("imdbRating".to_owned(), vec![]),
-                ("year".to_owned(), vec![("genre".to_owned(), "2026".to_owned())]),
-            ];
-            expected.extend(
-                genres
-                    .into_iter()
-                    .map(|genre| ("top".to_owned(), vec![("genre".to_owned(), genre)])),
-            );
+            let mut expected = vec![("top".to_owned(), vec![]), ("imdbRating".to_owned(), vec![])];
+            expected.extend(years.into_iter().map(|year| ("year".to_owned(), vec![("genre".to_owned(), year)])));
+            expected.extend(genres.into_iter().map(|genre| ("top".to_owned(), vec![("genre".to_owned(), genre)])));
             assert_eq!(rows, expected, "{type}");
             assert!(plan(&selected(r#type), &profile, 2026)
                 .iter()
                 .all(|request| request.path.r#type == r#type));
         }
+    }
+
+    #[test]
+    fn plan_puts_the_current_year_first_when_the_manifest_has_not_caught_up() {
+        let profile = seeded_profile();
+        let years: Vec<String> = plan(&selected("movie"), &profile, 2027)
+            .iter()
+            .map(row)
+            .filter(|(id, _)| id == NEW_CATALOG_ID)
+            .map(|(_, extra)| extra[0].1.clone())
+            .collect();
+        let mut expected = vec!["2027".to_owned()];
+        expected.extend(cinemeta_options(&profile, "movie", NEW_CATALOG_ID));
+        assert_eq!(years, expected);
     }
 
     fn page(id: &str, content: Option<Loadable<Vec<MetaItemPreview>, ResourceError>>) -> Catalog<MetaItemPreview> {

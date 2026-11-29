@@ -85,11 +85,24 @@ fun searchRowTitle(addons: List<AddonDescriptor>, request: ResourceRequest): Str
 
 data class TypeFilter(val key: String, val label: String, val request: ResourceRequest)
 
-fun typeFilters(rows: List<BoardRow>): List<TypeFilter> {
-    val filters = rows.mapNotNull { row -> row.request?.let { TypeFilter(row.key, if (it.path.id == "year") "New" else row.title, it) } }
-    val (new, rest) = filters.partition { it.request.path.id == "year" }
-    val whole = rest.indexOfLast { filter -> filter.request.path.extra.none { it.name == "genre" } } + 1
-    return rest.take(whole) + new + rest.drop(whole)
+data class TypeFilters(val pills: List<TypeFilter>, val catalogs: List<TypeFilter>, val genres: List<TypeFilter>, val years: List<TypeFilter>) {
+    val all: List<TypeFilter> get() = pills + catalogs + genres + years
+}
+
+fun typeFilters(rows: List<BoardRow>, cinemeta: String?): TypeFilters {
+    val requested = rows.mapNotNull { row -> row.request?.let { row to it } }
+    fun genre(request: ResourceRequest) = request.path.extra.firstOrNull { it.name == "genre" }?.value
+    val (whole, picked) = requested.partition { (_, request) -> request.path.extra.isEmpty() }
+    val (own, others) = whole.partition { (_, request) -> request.base == cinemeta }
+    val years = picked.filter { (_, request) -> request.path.id == "year" }.map { (row, request) -> TypeFilter(row.key, genre(request).orEmpty(), request) }
+    val genres = picked.filter { (_, request) -> request.base == cinemeta && request.path.id == "top" }.map { (row, request) -> TypeFilter(row.key, genre(request).orEmpty(), request) }
+    val new = years.firstOrNull()?.let { TypeFilter("new|${it.key}", "New", it.request) }
+    return TypeFilters(
+        pills = own.map { (row, request) -> TypeFilter(row.key, row.title, request) } + listOfNotNull(new),
+        catalogs = others.map { (row, request) -> TypeFilter(row.key, row.title, request) },
+        genres = genres,
+        years = years,
+    )
 }
 
 fun rowKey(request: ResourceRequest): String =
