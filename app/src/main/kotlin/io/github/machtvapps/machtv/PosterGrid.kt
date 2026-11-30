@@ -108,6 +108,7 @@ fun PosterGrid(
     state: LazyGridState = rememberLazyGridState(),
     fallbackFocus: FocusRequester? = null,
     onItemFocused: () -> Unit = {},
+    takeFocus: Boolean = true,
     header: LazyGridScope.() -> Unit = {},
 ) {
     val gridState = state
@@ -116,7 +117,7 @@ fun PosterGrid(
     val returnRequester = remember { FocusRequester() }
     var initialFocusDone by remember { mutableStateOf(false) }
     LaunchedEffect(items.isNotEmpty()) {
-        if (initialFocusDone) return@LaunchedEffect
+        if (initialFocusDone || !takeFocus) return@LaunchedEffect
         if (items.isNotEmpty()) {
             withFrameNanos { }
             val remembered = items.any { it.id == memory.item }

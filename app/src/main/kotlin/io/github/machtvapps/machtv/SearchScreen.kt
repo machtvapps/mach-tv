@@ -60,9 +60,11 @@ fun SearchScreen(
     val fieldRequester = remember { FocusRequester() }
     val returnRequester = remember { FocusRequester() }
     val lastFocus = rememberSaveable(saver = FocusMemorySaver) { FocusMemory() }
+    val fromStrip = openedFromStrip(Section.Search)
     LaunchedEffect(Unit) {
         if (core.localSearch.value?.ready != true) core.dispatch(Action.LoadLocalSearch, Field.LOCAL_SEARCH)
         withFrameNanos { }
+        if (fromStrip) return@LaunchedEffect
         if (lastFocus.item == null || !returnRequester.requestFocus(FocusDirection.Enter)) fieldRequester.requestFocus()
     }
     fun submit() {
@@ -77,7 +79,7 @@ fun SearchScreen(
     val bringIntoView = LocalBringIntoViewSpec.current
     val suggestionState = rememberLazyListState()
     LaunchedEffect(suggestions.map { it.id }) { suggestionState.scrollToItem(0) }
-    Column(Modifier.fillMaxSize().slate()) {
+    Column(Modifier.fillMaxSize().screenMaterial()) {
         TopStrip(visible = true, current = Section.Search, onSection = onSection, onExit = onExit)
         Row(Modifier.padding(start = 48.dp, end = 48.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             TextInput(

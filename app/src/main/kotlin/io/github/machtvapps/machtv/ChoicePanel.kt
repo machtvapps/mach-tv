@@ -1,5 +1,6 @@
 package io.github.machtvapps.machtv
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -26,18 +27,16 @@ fun ChoicePanel(title: String, options: List<String>, selected: Int, onPick: (In
             withFrameNanos { }
             current.requestFocus()
         }
-        MetalPanel(Modifier.width(340.dp)) {
-            BasicText(title, style = MachText.panelTitle)
-            LazyColumn(state = listState, modifier = Modifier.padding(top = 16.dp).heightIn(max = 360.dp)) {
+        DialogCard(Modifier.width(340.dp)) {
+            BasicText(title, style = MachText.panelTitle.onSlate())
+            LazyColumn(state = listState, modifier = Modifier.padding(top = 16.dp).heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(options) { index, option ->
-                    FocusRow(
-                        onClick = { fade.close { onPick(index) } },
-                        modifier = if (index == focusIndex) Modifier.focusRequester(current) else Modifier,
-                        polished = true,
-                    ) {
-                        BasicText(option, style = MachText.rowTitle, modifier = Modifier.weight(1f))
-                        if (index == selected) BasicText(CHECK_GLYPH, style = MachText.navGlyph)
-                    }
+                    MenuRow(
+                        option,
+                        { fade.close { onPick(index) } },
+                        if (index == focusIndex) Modifier.focusRequester(current) else Modifier,
+                        trailing = if (index == selected) RowTrailing.Check else RowTrailing.None,
+                    )
                 }
             }
         }

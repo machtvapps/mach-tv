@@ -95,13 +95,14 @@ fun LibraryScreen(core: Core, onDetails: (type: String, id: String) -> Unit, onS
         }
     }
     val empty = current != null && items.isEmpty()
+    val fromStrip = openedFromStrip(Section.Library)
     LaunchedEffect(empty) {
-        if (empty) {
+        if (empty && !fromStrip) {
             withFrameNanos { }
             allPill.requestFocus()
         }
     }
-    Box(Modifier.fillMaxSize().slate()) {
+    Box(Modifier.fillMaxSize().screenMaterial()) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -114,6 +115,7 @@ fun LibraryScreen(core: Core, onDetails: (type: String, id: String) -> Unit, onS
                 onClick = { onDetails(it.type, it.id) },
                 onNearEnd = { if (sortKey != null && core.library.value?.selectable?.nextPage != null) core.dispatch(Action.LibraryNextPage, Field.LIBRARY) },
                 message = if (empty) "Titles you add to your library appear here." else null,
+                takeFocus = !fromStrip,
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Row(Modifier.padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

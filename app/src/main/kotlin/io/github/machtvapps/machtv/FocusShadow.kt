@@ -12,7 +12,7 @@ class FocusShadow(val image: ImageBitmap, val pad: Int)
 
 private val shadows = HashMap<List<Int>, FocusShadow>()
 
-fun focusShadow(width: Int, height: Int, radius: Float, blur: Float): FocusShadow =
+fun focusShadow(width: Int, height: Int, radius: Float, blur: Float): FocusShadow = synchronized(shadows) {
     shadows.getOrPut(listOf(width, height, radius.toInt(), blur.toInt())) {
         val pad = ceil(blur * 1.8f).toInt()
         val bitmap = Bitmap.createBitmap(width + 2 * pad, height + 2 * pad, Bitmap.Config.ARGB_8888)
@@ -24,3 +24,4 @@ fun focusShadow(width: Int, height: Int, radius: Float, blur: Float): FocusShado
         bitmap.prepareToDraw()
         FocusShadow(bitmap.asImageBitmap(), pad)
     }
+}

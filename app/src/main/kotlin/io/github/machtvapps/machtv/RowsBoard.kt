@@ -50,6 +50,7 @@ private const val RANGE_AHEAD = 3
 private const val FOCUS_FRAMES = 10
 const val SEE_ALL_KEY = "see-all"
 const val ROW_POSTERS = 10
+val ROW_TITLE_GAP = 22.dp
 private const val BILLBOARD_KEY = "billboard"
 
 class FocusMemory(var row: String? = null, var item: String? = null)
@@ -86,6 +87,7 @@ fun RowsBoard(
     val billboardRequester = remember { FocusRequester() }
     val lastFocus = rememberSaveable(saver = FocusMemorySaver) { FocusMemory() }
     var initialFocusDone by remember { mutableStateOf(false) }
+    val fromStrip = openedFromStrip(section)
     var billboardFocused by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val rowBringIntoView = LocalBringIntoViewSpec.current
@@ -101,14 +103,15 @@ fun RowsBoard(
         }
     }
     val ready = billboard.isNotEmpty() || rows.any { it.items.isNotEmpty() }
-    LaunchedEffect(ready) {
-        if (ready && !initialFocusDone) {
+    LaunchedEffect(ready, billboard.isNotEmpty()) {
+        if (ready && !initialFocusDone && !fromStrip) {
+            if (billboard.isNotEmpty() && lastFocus.item == null) listState.scrollToItem(0)
             for (frame in 0 until FOCUS_FRAMES) {
                 withFrameNanos { }
                 if (listFocused) break
                 if (lastFocus.item == null || !returnRequester.requestFocus(FocusDirection.Enter)) listRequester.requestFocus()
             }
-            initialFocusDone = true
+            initialFocusDone = listFocused
         }
     }
     LaunchedEffect(billboard.isNotEmpty()) {
@@ -120,7 +123,7 @@ fun RowsBoard(
         }
     }
 
-    Box(Modifier.fillMaxSize().slate()) {
+    Box(Modifier.fillMaxSize().screenMaterial()) {
         Column(Modifier.fillMaxSize()) {
             TopStrip(
                 visible = !cardsFocused,
@@ -222,14 +225,14 @@ fun CardRow(
     val capped = row.request != null && row.items.size > ROW_POSTERS
     val shown = remember(row.items, capped) { if (capped) row.items.take(ROW_POSTERS) else row.items }
     Column(modifier) {
-        BasicText(row.title, style = MachText.rowTitle.onSlate(), modifier = Modifier.padding(start = 48.dp, end = 48.dp, bottom = 20.dp))
+        BasicText(row.title, style = MachText.rowHeading.onSlate(), modifier = Modifier.padding(start = 48.dp, end = 48.dp, bottom = ROW_TITLE_GAP))
         if (row.items.isEmpty()) {
             Spacer(Modifier.height(if (row.wide) ROW_WIDE_HEIGHT else ROW_POSTER_HEIGHT))
         } else {
             CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 48.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
                     modifier = Modifier.focusRestorer(),
                 ) {
                     items(shown, key = { it.id }) { item ->

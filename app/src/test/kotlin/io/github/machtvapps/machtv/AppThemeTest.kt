@@ -29,9 +29,9 @@ class AppThemeTest {
     }
 
     @Test
-    fun lightInksTheSlateDark() {
+    fun lightInksInTheDayMenuInk() {
         val palette = AppTheme.Light.palette
-        assertEquals(Color(0xFF16181B), palette.ink)
+        assertEquals(Color(0xFF15171B), palette.ink)
         assertEquals(Color.White, palette.focusInk)
         assertFalse(palette.shadow)
     }
@@ -42,5 +42,17 @@ class AppThemeTest {
         assertEquals(Color.White, palette.ink)
         assertEquals(Color(0xDD000000), palette.focusInk)
         assertTrue(palette.shadow)
+    }
+
+    @Test
+    fun lightShowsWhiteFrostAndDarkShowsBlackMirror() {
+        assertTrue(AppTheme.Light.day)
+        assertFalse(AppTheme.Dark.day)
+    }
+
+    @Test
+    fun windowColoursMatchTheMaterialsBeforeTheyArePainted() {
+        assertEquals(0xFFECEEF1.toInt(), AppTheme.Light.windowColor)
+        assertEquals(0xFF050608.toInt(), AppTheme.Dark.windowColor)
     }
 }

@@ -472,7 +472,7 @@ fun PlayerScreen(core: Core, initial: Playback) {
             null -> Unit
         }
         error?.let {
-            MetalPanel(Modifier.align(Alignment.Center)) { BasicText(it, style = MachText.body) }
+            DialogCard(Modifier.align(Alignment.Center)) { BasicText(it, style = MachText.body.onSlate()) }
         }
     }
 }

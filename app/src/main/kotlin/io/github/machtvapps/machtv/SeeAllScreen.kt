@@ -33,7 +33,7 @@ class SeeAllCache {
     fun posters(state: CatalogWithFiltersState?): SeeAllPosters {
         val next = state?.catalog.orEmpty().mapIndexed { index, page ->
             pages.getOrNull(index)?.takeIf { it.request == page.request && it.content == page.content }
-                ?: page.content?.readyMetas().orEmpty().let { Page(page.request, page.content, it.map(::metaPoster), billboardPicks(it, FEATURED, Random.Default).map(::metaCard)) }
+                ?: page.content?.readyMetas().orEmpty().let { Page(page.request, page.content, it.map(::metaPoster), billboardPicks(it.map(::metaCard), FEATURED, Random.Default)) }
         }
         pages = next
         return SeeAllPosters(state?.selected?.request, state?.catalog?.firstOrNull()?.content?.type, next.flatMap { it.posters }.distinctBy { it.id }, next.firstOrNull()?.featured.orEmpty())
@@ -54,7 +54,7 @@ fun SeeAllScreen(core: Core, request: ResourceRequest, title: String, animated: 
         current?.first == "Ready" && items.isEmpty() -> "Nothing here."
         else -> null
     }
-    Box(Modifier.fillMaxSize().slate()) {
+    Box(Modifier.fillMaxSize().screenMaterial()) {
         PosterGrid(
             items = items,
             onClick = { onDetails(it.type, it.id) },

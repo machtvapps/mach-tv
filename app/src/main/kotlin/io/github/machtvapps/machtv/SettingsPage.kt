@@ -45,8 +45,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-private val LineBrush = Brush.horizontalGradient(listOf(Color(0x1FFFFFFF), Color(0x05FFFFFF)))
-
 @Composable
 fun SettingsPage(blocked: Boolean, content: @Composable ColumnScope.() -> Unit) {
     Column(
@@ -62,7 +60,8 @@ fun SettingsPage(blocked: Boolean, content: @Composable ColumnScope.() -> Unit) 
 
 @Composable
 fun PanelLine() {
-    Box(Modifier.padding(start = 8.dp, top = 12.dp, end = 8.dp, bottom = 8.dp).fillMaxWidth().height(1.dp).background(LineBrush))
+    val color = LocalMenuColors.current.separator
+    Box(Modifier.padding(start = 8.dp, top = 12.dp, end = 8.dp, bottom = 8.dp).fillMaxWidth().height(1.dp).background(color))
 }
 
 @Composable
@@ -81,51 +80,22 @@ fun PanelRow(
     chevron: Boolean = false,
     checked: Boolean = false,
 ) {
-    FocusRow(onClick = onClick, modifier = modifier.panelRow(), polished = true) {
-        glyph?.let { Box(Modifier.width(40.dp)) { BasicText(it, style = MachText.navGlyph) } }
-        BasicText(label, style = MachText.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (checked) BasicText(CHECK_GLYPH, style = MachText.navGlyph)
-        if (chevron) BasicText(CHEVRON_GLYPH, style = MachText.navGlyph.copy(color = NavIdle))
+    val trailing = when {
+        checked -> RowTrailing.Check
+        chevron -> RowTrailing.Chevron
+        else -> RowTrailing.None
     }
+    MenuRow(label, onClick, modifier.panelRow(), glyph = glyph, trailing = trailing)
 }
 
 @Composable
 fun SettingRow(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    OutlineRow(onClick = onClick, modifier = modifier.panelRow()) {
-        BasicText(label, style = MachText.rowTitle, maxLines = 1, modifier = Modifier.padding(end = 12.dp))
-        BasicText(
-            value,
-            style = MachText.rowTitle.copy(fontWeight = FontWeight.Normal, color = NavIdle, textAlign = TextAlign.End),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(end = 8.dp),
-        )
-        BasicText(CHEVRON_GLYPH, style = MachText.navGlyph.copy(color = NavIdle))
-    }
+    MenuRow(label, onClick, modifier.panelRow(), trailing = RowTrailing.Value(value))
 }
 
 @Composable
 fun SwitchRow(label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    OutlineRow(onClick = onClick, modifier = modifier.panelRow()) {
-        BasicText(label, style = MachText.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        MetalSwitch(on)
-    }
-}
-
-@Composable
-private fun MetalSwitch(on: Boolean) {
-    val t by animateFloatAsState(if (on) 1f else 0f, tween(FOCUS_MS, easing = OutCubic), label = "switch")
-    Canvas(Modifier.size(42.dp, 24.dp).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
-        val radius = CornerRadius(size.height / 2)
-        val edge = 1.5.dp.toPx()
-        drawRoundRect(Color(0xC7FFFFFF), topLeft = Offset(edge / 2, edge / 2), size = Size(size.width - edge, size.height - edge), cornerRadius = radius, style = Stroke(edge))
-        drawRoundRect(Color(0xC7FFFFFF), cornerRadius = radius, alpha = t)
-        val knob = 9.dp.toPx()
-        val inset = 3.dp.toPx()
-        val center = Offset(inset + knob + (size.width - 2 * inset - 2 * knob) * t, size.height / 2)
-        drawCircle(Color.Black, knob, center, alpha = t, blendMode = BlendMode.Clear)
-        drawCircle(Color(0xC7FFFFFF), knob, center, alpha = 1f - t)
-    }
+    MenuRow(label, onClick, modifier.panelRow(), trailing = RowTrailing.Toggle(on))
 }
 
 fun choicePage(title: String, options: List<String>, selected: Int, onPick: (Int) -> Unit) = PanelPage(title) {

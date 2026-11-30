@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -135,20 +136,21 @@ private fun RemoteAddonCard(content: Loadable?, rejected: Boolean, onInstall: (J
             install.requestFocus()
         }
     }
-    MetalPanel(Modifier.padding(top = 16.dp).fillMaxWidth()) {
+    val colors = LocalMenuColors.current
+    Column(Modifier.padding(top = 16.dp).fillMaxWidth().drawBehind { drawRowCard(colors, ROW_RADIUS.toPx(), 1f) }.padding(16.dp)) {
         when {
-            rejected -> BasicText("That isn't a full URL. Addon URLs start with https:// and end in /manifest.json", style = MachText.body)
+            rejected -> BasicText("That isn't a full URL. Addon URLs start with https:// and end in /manifest.json", style = MachText.body.onSlate())
             content?.type == "Ready" -> {
                 if (descriptor != null && addon != null) {
-                    BasicText(addon.manifest.name, style = MachText.rowTitle)
-                    addon.manifest.description?.let { BasicText(it, style = MachText.body, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp)) }
+                    BasicText(addon.manifest.name, style = MachText.rowTitle.onSlate())
+                    addon.manifest.description?.let { BasicText(it, style = MachText.body.onSlate(), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp)) }
                     PillButton("Install", { onInstall(descriptor) }, Modifier.padding(top = 12.dp).focusRequester(install))
                 } else {
-                    BasicText("That URL is not an addon manifest", style = MachText.body)
+                    BasicText("That URL is not an addon manifest", style = MachText.body.onSlate())
                 }
             }
-            content?.type == "Err" -> BasicText("Couldn't load that addon", style = MachText.body)
-            else -> BasicText("Loading…", style = MachText.body)
+            content?.type == "Err" -> BasicText("Couldn't load that addon", style = MachText.body.onSlate())
+            else -> BasicText("Loading…", style = MachText.body.onSlate())
         }
     }
 }

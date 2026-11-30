@@ -2,6 +2,9 @@ package io.github.machtvapps.machtv
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,6 +57,7 @@ fun StreamChoices(
     modifier: Modifier = Modifier,
     focusFirst: Boolean = false,
     first: FocusRequester = remember { FocusRequester() },
+    glass: Boolean = false,
 ) {
     val details by core.metaDetails.collectAsState()
     LaunchedEffect(videoId) {
@@ -70,25 +74,27 @@ fun StreamChoices(
             first.requestFocus()
         }
     }
-    MetalPanel(modifier) {
-        BasicText(title, style = MachText.panelTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val panel: @Composable ColumnScope.() -> Unit = {
+        BasicText(title, style = MachText.panelTitle.onSlate(), maxLines = 1, overflow = TextOverflow.Ellipsis)
         when {
-            choices.isNotEmpty() -> LazyColumn(Modifier.padding(top = 16.dp)) {
+            choices.isNotEmpty() -> LazyColumn(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(choices) { index, (list, stream) ->
-                    FocusRow(
+                    MenuCard(
                         onClick = { state?.let { onPick(playbackFor(it, type, metaId, videoId, list, stream)) } },
                         modifier = if (index == 0) Modifier.focusRequester(first) else Modifier,
+                        padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                     ) {
                         Column {
                             val addon = addons.firstOrNull { it.transportUrl == list.request.base }?.manifest?.name ?: list.request.base
-                            BasicText("$addon · ${streamText(stream, "name")}", style = MachText.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            BasicText(streamText(stream, "description"), style = MachText.body, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                            BasicText("$addon · ${streamText(stream, "name")}", style = MachText.rowTitle.onSlate(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            BasicText(streamText(stream, "description"), style = MachText.body.onSlate(), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
                 }
             }
-            loading -> BasicText("Loading streams…", style = MachText.body, modifier = Modifier.padding(top = 16.dp))
-            else -> BasicText("No playable streams", style = MachText.body, modifier = Modifier.padding(top = 16.dp))
+            loading -> BasicText("Loading streams…", style = MachText.body.onSlate(), modifier = Modifier.padding(top = 16.dp))
+            else -> BasicText("No playable streams", style = MachText.body.onSlate(), modifier = Modifier.padding(top = 16.dp))
         }
     }
+    if (glass) GlassCard(modifier, panel) else DialogCard(modifier, panel)
 }

@@ -1,6 +1,7 @@
 package io.github.machtvapps.machtv
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -87,9 +88,9 @@ fun TracksPanel(title: String, choices: List<TrackChoice>, onClose: () -> Unit) 
         }
     }
     Box(Modifier.fillMaxSize()) {
-        MetalPanel(Modifier.align(Alignment.CenterEnd).padding(32.dp).width(560.dp).fillMaxHeight()) {
-            BasicText(title, style = MachText.panelTitle)
-            LazyColumn(state = listState, modifier = Modifier.padding(top = 16.dp)) {
+        DialogCard(Modifier.align(Alignment.CenterEnd).padding(32.dp).width(560.dp).fillMaxHeight()) {
+            BasicText(title, style = MachText.panelTitle.onSlate())
+            LazyColumn(state = listState, modifier = Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(choices, key = { it.key }) { choice ->
                     ChoiceRow(choice, if (choice.key == focusKey) Modifier.focusRequester(focus) else Modifier)
                 }
@@ -100,8 +101,5 @@ fun TracksPanel(title: String, choices: List<TrackChoice>, onClose: () -> Unit) 
 
 @Composable
 private fun ChoiceRow(choice: TrackChoice, modifier: Modifier) {
-    FocusRow(onClick = choice.select, modifier = modifier) {
-        BasicText(choice.label, style = MachText.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (choice.selected) BasicText("Selected", style = MachText.small, modifier = Modifier.padding(start = 16.dp))
-    }
+    MenuRow(choice.label, choice.select, modifier, trailing = if (choice.selected) RowTrailing.Check else RowTrailing.None)
 }

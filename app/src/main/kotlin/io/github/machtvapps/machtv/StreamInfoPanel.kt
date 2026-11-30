@@ -62,12 +62,12 @@ fun StreamInfoPanel(video: Format?, audio: Format?, engine: String?, infoHash: S
         if (infoHash.isEmpty()) null else "Torrent" to (swarm?.let(::swarmText) ?: "Loading"),
     )
     Box(Modifier.fillMaxSize()) {
-        MetalPanel(Modifier.align(Alignment.CenterEnd).padding(32.dp).width(560.dp)) {
-            BasicText("Stream info", style = MachText.panelTitle)
+        DialogCard(Modifier.align(Alignment.CenterEnd).padding(32.dp).width(560.dp)) {
+            BasicText("Stream info", style = MachText.panelTitle.onSlate())
             lines.forEach { (label, value) ->
                 Row(Modifier.padding(top = 16.dp)) {
-                    BasicText(label, style = MachText.small, modifier = Modifier.width(120.dp).alignByBaseline())
-                    BasicText(value, style = MachText.rowTitle, modifier = Modifier.alignByBaseline())
+                    BasicText(label, style = MachText.small.onSlate(), modifier = Modifier.width(120.dp).alignByBaseline())
+                    BasicText(value, style = MachText.rowTitle.onSlate(), modifier = Modifier.alignByBaseline())
                 }
             }
         }

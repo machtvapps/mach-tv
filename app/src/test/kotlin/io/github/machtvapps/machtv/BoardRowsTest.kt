@@ -59,7 +59,7 @@ class BoardRowsTest {
         val card = metaCard(meta)
         assertEquals("p", card.poster)
         assertEquals("b", card.backdrop)
-        assertEquals("l", card.logo)
+        assertEquals("l", card.wordmark)
         assertEquals("6.4", card.rating)
         assertEquals("Animation, Short · 2008 · 10 min", card.facts)
         assertEquals("2008", card.subtitle)
@@ -96,7 +96,7 @@ class BoardRowsTest {
         val card = continueWatchingCard(item)
         assertEquals("p", card.poster)
         assertEquals("https://images.metahub.space/background/medium/tt1748166/img", card.backdrop)
-        assertEquals("https://images.metahub.space/logo/medium/tt1748166/img", card.logo)
+        assertEquals("https://images.metahub.space/logo/medium/tt1748166/img", card.wordmark)
         assertEquals("S1, E3", card.subtitle)
         assertEquals("S1, E3", card.facts)
         assertEquals(0.25f, card.progress)
@@ -106,7 +106,7 @@ class BoardRowsTest {
     fun continueWatchingCardWithoutImdbIdUsesPoster() {
         val item = ContinueWatchingItem(id = "yt_id:abc", type = "movie", name = "Clip", poster = "p", state = LibraryItemState())
         assertEquals("p", continueWatchingCard(item).backdrop)
-        assertNull(continueWatchingCard(item).logo)
+        assertNull(continueWatchingCard(item).wordmark)
         assertEquals("", continueWatchingCard(item).subtitle)
     }
 
@@ -230,20 +230,28 @@ class BoardRowsTest {
 
     private fun card(id: String) = metaCard(MetaPreview(id = id, type = "movie", name = id))
 
+    private fun pitched(id: String) = metaCard(MetaPreview(id = id, type = "movie", name = id, description = "About $id"))
+
     @Test
     fun billboardPicksComeFromTheFirstThirtyWithoutRepeats() {
-        val titles = (1..60).toList()
-        val picks = billboardPicks(titles, 5, Random(7))
+        val titles = (1..60).map { pitched("$it") }
+        val picks = billboardPicks(titles, 5, Random(7)).map { it.id.toInt() }
         assertEquals(5, picks.distinct().size)
         assertTrue(picks.all { it <= 30 })
         assertTrue((1..20L).map { billboardPicks(titles, 5, Random(it)) }.distinct().size > 1)
-        assertEquals(listOf(1, 2), billboardPicks(listOf(1, 2), 5, Random(7)).sorted())
+        assertEquals(listOf("1", "2"), billboardPicks(titles.take(2), 5, Random(7)).map { it.id }.sorted())
+    }
+
+    @Test
+    fun billboardSkipsTitlesWithoutADescription() {
+        val titles = listOf(card("bare"), pitched("told"), metaCard(MetaPreview(id = "blank", type = "movie", name = "blank", description = " ")))
+        assertEquals(listOf("told"), billboardPicks(titles, 5, Random(7)).map { it.id })
     }
 
     @Test
     fun billboardShowsThreeOfEachPopularRowAndATitleOnce() {
-        val movies = (1..40).map { card("m$it") }
-        val series = (1..40).map { card("s$it") }
+        val movies = (1..40).map { pitched("m$it") }
+        val series = (1..40).map { pitched("s$it") }
         val ids = billboardTitles(listOf(movies, series), Random(7)).map { it.id }
         assertEquals(listOf("m", "m", "m", "s", "s", "s"), ids.map { it.take(1) })
         assertEquals(ids, billboardTitles(listOf(movies, series), Random(7)).map { it.id })
@@ -256,5 +264,25 @@ class BoardRowsTest {
         val other = BoardRow("b", "Featured", listOf(card("m2")), ResourceRequest("https://cinemeta/manifest.json", ResourcePath("catalog", "movie", "imdbRating")))
         assertEquals(listOf("m1"), popularRow(listOf(other, top), "movie").map { it.id })
         assertEquals(emptyList<CardItem>(), popularRow(listOf(other, top), "series"))
+    }
+
+    @Test
+    fun focusedRowPosterClearsTheRowTitle() {
+        val rise = focusedRise(ROW_POSTER_HEIGHT.value, CARD_ZOOM, CARD_LIFT.value)
+        assertTrue("clearance ${ROW_TITLE_GAP.value - rise}", ROW_TITLE_GAP.value - rise >= 3f)
+    }
+
+    @Test
+    fun releaseFactsHoldYearThenRuntime() {
+        assertEquals("2026 · 175 min", releaseFacts("2026", "175 min"))
+        assertEquals("175 min", releaseFacts(" ", "175 min"))
+        assertEquals("", releaseFacts(null, null))
+    }
+
+    @Test
+    fun genreFactsHoldTheFirstTwoGenres() {
+        val links = listOf(MetaLink("Documentary", "Genres"), MetaLink("Biography", "Genres"), MetaLink("History", "Genres"), MetaLink("7.9", "imdb"))
+        assertEquals("Documentary, Biography", genreFacts(links))
+        assertEquals("", genreFacts(emptyList()))
     }
 }

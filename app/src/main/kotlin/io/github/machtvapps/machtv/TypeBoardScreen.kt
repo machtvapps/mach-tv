@@ -63,6 +63,7 @@ fun TypeBoardScreen(
     onExit: () -> Unit,
 ) {
     val movies = type == "movie"
+    val fromStrip = openedFromStrip(if (movies) Section.Movies else Section.Series)
     val app = LocalContext.current.applicationContext as MachTvApp
     val rows by (if (movies) app.rows.movies else app.rows.series).collectAsState()
     val posters by app.rows.seeAll.collectAsState()
@@ -101,7 +102,7 @@ fun TypeBoardScreen(
         current?.first == "Ready" && items.isEmpty() -> "Nothing here."
         else -> null
     }
-    Column(Modifier.fillMaxSize().slate()) {
+    Column(Modifier.fillMaxSize().screenMaterial()) {
         TopStrip(
             visible = headerFocused,
             current = if (movies) Section.Movies else Section.Series,
@@ -125,6 +126,7 @@ fun TypeBoardScreen(
             state = gridState,
             fallbackFocus = billboardFocus,
             onItemFocused = { headerFocused = false },
+            takeFocus = !fromStrip,
         ) {
             item(key = BILLBOARD_ITEM, span = { GridItemSpan(maxLineSpan) }) {
                 Billboard(
@@ -162,7 +164,7 @@ fun TypeBoardScreen(
                     ) {
                         items(filters.pills, key = { it.key }) { item ->
                             val chosen = item.key == filter?.key
-                            PillButton(item.label, { picked = item.key }, if (chosen) Modifier.focusRequester(pickedFocus) else Modifier, compact = true, selected = chosen)
+                            PillButton(item.label, { picked = item.key }, if (chosen) Modifier.focusRequester(pickedFocus) else Modifier, compact = true, lit = chosen)
                         }
                         FilterMenu.entries.filter { it != FilterMenu.Catalogs || filters.catalogs.isNotEmpty() }.forEach { entry ->
                             item(key = entry.name) {
@@ -172,7 +174,7 @@ fun TypeBoardScreen(
                                     { menu = entry },
                                     Modifier.focusRequester(menuFocus.getValue(entry)).then(if (chosen != null) Modifier.focusRequester(pickedFocus) else Modifier),
                                     compact = true,
-                                    selected = chosen != null,
+                                    lit = chosen != null,
                                 )
                             }
                         }
