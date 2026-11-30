@@ -1,0 +1,11 @@
+New look: Black Mirror and White Frost backgrounds, new menus and buttons, and glass panels on Details.
+
+New: the billboard has a Watch now button, with the page dots beside it, and an outline when focused.
+
+New: Details shows the genres on their own line, above the year, runtime and rating.
+
+Changed: Mach TV opens on the billboard. A chosen tab keeps focus; press Down to enter the page, and Up returns to your tab.
+
+Fixed: Up from the search field reaches the top bar.
+
+New banner and icon.
