@@ -18,7 +18,7 @@ data class CardItem(
     val subtitle: String,
     val poster: String?,
     val backdrop: String?,
-    val logo: String?,
+    val wordmark: String?,
     val rating: String?,
     val facts: String,
     val progress: Float,
@@ -32,22 +32,24 @@ private val imdbId = Regex("^tt\\d+$")
 fun metahubBackground(id: String): String? =
     if (imdbId.matches(id)) "https://images.metahub.space/background/medium/$id/img" else null
 
-fun metahubLogo(id: String): String? =
+fun metahubWordmark(id: String): String? =
     if (imdbId.matches(id)) "https://images.metahub.space/logo/medium/$id/img" else null
 
 fun imdbRating(links: List<MetaLink>): String? = links.firstOrNull { it.category == "imdb" }?.name?.takeIf { it.isNotBlank() }
 
 fun metaGenres(links: List<MetaLink>): List<String> = links.filter { it.category == "Genres" }.map { it.name }
 
-fun cardFacts(links: List<MetaLink>, releaseInfo: String?, runtime: String?): String = listOfNotNull(
-    metaGenres(links).take(2).joinToString(", ").ifEmpty { null },
-    releaseInfo?.ifBlank { null },
-    runtime?.ifBlank { null },
-).joinToString(" · ")
+fun releaseFacts(releaseInfo: String?, runtime: String?): String = listOfNotNull(releaseInfo?.ifBlank { null }, runtime?.ifBlank { null }).joinToString(" · ")
+
+fun genreFacts(links: List<MetaLink>): String = metaGenres(links).take(2).joinToString(", ")
+
+fun cardFacts(links: List<MetaLink>, releaseInfo: String?, runtime: String?): String =
+    listOf(genreFacts(links), releaseFacts(releaseInfo, runtime)).filter { it.isNotEmpty() }.joinToString(" · ")
 
 private const val BILLBOARD_POOL = 30
 
-fun <T> billboardPicks(titles: List<T>, count: Int, random: Random): List<T> = titles.take(BILLBOARD_POOL).shuffled(random).take(count)
+fun billboardPicks(titles: List<CardItem>, count: Int, random: Random): List<CardItem> =
+    titles.take(BILLBOARD_POOL).filter { it.description != null }.shuffled(random).take(count)
 
 fun billboardTitles(popular: List<List<CardItem>>, random: Random): List<CardItem> =
     popular.flatMap { billboardPicks(it, 3, random) }.distinctBy { it.id }
@@ -142,7 +144,7 @@ fun metaCard(meta: MetaPreview): CardItem = CardItem(
     subtitle = meta.releaseInfo.orEmpty(),
     poster = meta.poster,
     backdrop = meta.background ?: metahubBackground(meta.id),
-    logo = meta.logo,
+    wordmark = meta.logo,
     rating = imdbRating(meta.links),
     facts = cardFacts(meta.links, meta.releaseInfo, meta.runtime),
     progress = 0f,
@@ -164,7 +166,7 @@ fun continueWatchingCard(item: ContinueWatchingItem): CardItem {
         subtitle = subtitle,
         poster = item.poster,
         backdrop = metahubBackground(item.id) ?: item.poster,
-        logo = metahubLogo(item.id),
+        wordmark = metahubWordmark(item.id),
         rating = null,
         facts = subtitle,
         progress = progress.coerceIn(0f, 1f),

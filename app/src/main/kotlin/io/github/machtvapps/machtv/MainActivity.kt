@@ -63,9 +63,12 @@ fun Root(core: Core, navigator: Navigator) {
     val onSection: (Section) -> Unit = navigator::openSection
     val onSeeAll: (ResourceRequest, String) -> Unit = { request, title -> navigator.push(Screen.SeeAll(request, title)) }
     val screen = navigator.top
-    val palette = if (screen is Screen.Details || screen is Screen.Player) WhiteInk else LocalAppTheme.current.palette
+    val overArt = screen is Screen.Details || screen is Screen.Player
+    val palette = if (overArt) WhiteInk else LocalAppTheme.current.palette
+    val menus = if (!overArt && LocalAppTheme.current.day) DAY_MENU else NIGHT_MENU
     val freshTab: (Section) -> Unit = { section -> FRESH_TABS[section]?.let(saved::removeState) }
-    CompositionLocalProvider(LocalSlatePalette provides palette, LocalFreshTab provides freshTab) {
+    val stripFocus = remember { StripFocus() }
+    CompositionLocalProvider(LocalSlatePalette provides palette, LocalMenuColors provides menus, LocalFreshTab provides freshTab, LocalStripFocus provides stripFocus) {
         when (screen) {
             Screen.Home -> saved.SaveableStateProvider("home") { HomeScreen(core, onDetails, onSection, onExit, onSeeAll) }
             Screen.Movies -> saved.SaveableStateProvider("movies") { TypeBoardScreen(core, "movie", onDetails, onSection, onExit) }
@@ -81,8 +84,8 @@ fun Root(core: Core, navigator: Navigator) {
             is Screen.Details -> DetailsScreen(core, screen.type, screen.id, onPlay = onPlay)
             is Screen.Player -> PlayerScreen(core, screen.playback)
         }
-    }
-    if (exiting) {
-        ConfirmDialog(title = "Exit Mach TV?", action = "Exit", onConfirm = { activity?.finish() }, onCancel = { exiting = false })
+        if (exiting) {
+            ConfirmDialog(title = "Exit Mach TV?", action = "Exit", onConfirm = { activity?.finish() }, onCancel = { exiting = false })
+        }
     }
 }

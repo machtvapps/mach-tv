@@ -7,6 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import java.io.File
 import io.github.machtvapps.machtv.core.Core
 import io.github.machtvapps.machtv.core.Engine
@@ -36,6 +38,7 @@ class MachTvApp : Application() {
     var kidsTab by mutableStateOf(true)
         private set
     val libraryFacts = mutableStateMapOf<String, MetaFacts>()
+    private val materials = mutableStateMapOf<Boolean, ImageBitmap>()
     lateinit var rows: BoardRowFlows
         private set
 
@@ -44,8 +47,22 @@ class MachTvApp : Application() {
         theme = parseTheme(settings.getString(THEME_KEY, null))
         kidsTab = settings.getBoolean(KIDS_TAB_KEY, true)
         core = Core.start(filesDir)
+        bakeMaterials()
         rows = BoardRowFlows(core, scope)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) HomeScreenChannels(this, core).publishIn(scope)
+    }
+
+    fun material(day: Boolean): ImageBitmap? = materials[day]
+
+    private fun bakeMaterials() {
+        val width = resources.displayMetrics.widthPixels
+        val height = resources.displayMetrics.heightPixels
+        scope.launch(Dispatchers.Default) {
+            for (day in listOf(theme.day, !theme.day)) {
+                val bitmap = bakeMaterial(width, height, day).asImageBitmap()
+                withContext(Dispatchers.Main) { materials[day] = bitmap }
+            }
+        }
     }
 
     fun chooseTheme(choice: AppTheme) {

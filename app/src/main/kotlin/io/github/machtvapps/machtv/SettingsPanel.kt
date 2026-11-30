@@ -43,7 +43,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 private val PANEL_WIDTH = 380.dp
-private val PANEL_CORNER = 24.dp
+private val PANEL_CORNER = 32.dp
 private val InCubic = CubicBezierEasing(0.55f, 0.055f, 0.675f, 0.19f)
 private const val PUSH_MS = 140
 private const val POP_MS = 110
@@ -124,10 +124,10 @@ fun SettingsPanel(onClose: () -> Unit) {
                 .offset(x = PANEL_CORNER)
                 .width(PANEL_WIDTH + PANEL_CORNER)
                 .fillMaxHeight()
-                .metalPanel(PANEL_CORNER)
+                .menuMaterial(PANEL_CORNER)
                 .padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 16.dp + PANEL_CORNER),
         ) {
-            CompositionLocalProvider(LocalSlatePalette provides WhiteInk, LocalPanel provides panel) {
+            CompositionLocalProvider(LocalSlatePalette provides menuPalette(LocalMenuColors.current), LocalPanel provides panel) {
                 val shown = panel.stack + listOfNotNull(panel.departing)
                 shown.forEachIndexed { index, entry ->
                     key(entry) {
@@ -155,7 +155,7 @@ fun SettingsPanel(onClose: () -> Unit) {
                                 .focusProperties { onEnter = { if (entry !== panel.stack.lastOrNull()) cancelFocusChange() } }
                                 .focusGroup(),
                         ) {
-                            BasicText(entry.page.title, style = MachText.panelTitle, modifier = Modifier.padding(horizontal = 8.dp))
+                            BasicText(entry.page.title, style = MachText.panelTitle.onSlate(), modifier = Modifier.padding(horizontal = 8.dp))
                             PanelLine()
                             Box(Modifier.weight(1f)) { entry.page.content() }
                         }

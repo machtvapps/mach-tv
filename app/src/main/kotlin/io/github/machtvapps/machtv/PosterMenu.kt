@@ -85,7 +85,7 @@ fun PosterMenu(id: String, type: String, name: String, poster: String?, onDismis
                         else -> false
                     }
                 }
-                .metalPanel(16.dp)
+                .menuMaterial(20.dp)
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -103,9 +103,7 @@ fun PosterMenu(id: String, type: String, name: String, poster: String?, onDismis
                 (if (watched) "Mark as unwatched" else "Mark as watched") to ::markWatched,
             )
             rows.forEachIndexed { index, (label, action) ->
-                FocusRow(onClick = action, modifier = if (index == 0) Modifier.focusRequester(first) else Modifier, polished = true, compact = true) {
-                    BasicText(label, style = MachText.navPill.copy(color = Color.White), maxLines = 1)
-                }
+                MenuRow(label, action, if (index == 0) Modifier.focusRequester(first) else Modifier)
             }
         }
     }

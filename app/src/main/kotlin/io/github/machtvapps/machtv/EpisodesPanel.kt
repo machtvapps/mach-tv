@@ -3,6 +3,7 @@ package io.github.machtvapps.machtv
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,16 +57,17 @@ fun EpisodesPanel(
         }
     }
     Box(Modifier.fillMaxSize().background(Color(0xCC000000)).padding(48.dp)) {
-        MetalPanel(Modifier.fillMaxSize()) {
-            BasicText(meta.name, style = MachText.panelTitle)
+        DialogCard(Modifier.fillMaxSize()) {
+            BasicText(meta.name, style = MachText.panelTitle.onSlate())
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 seasons.forEach { number -> PillButton("Season $number", { season = number }, compact = true) }
             }
-            LazyColumn(Modifier.padding(top = 16.dp)) {
+            LazyColumn(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(episodes, key = { _, video -> video.id }) { index, video ->
-                    FocusRow(
+                    MenuCard(
                         onClick = { onPick(video) },
                         modifier = if (index == 0) Modifier.focusRequester(firstEpisode) else Modifier,
+                        padding = PaddingValues(10.dp),
                     ) {
                         AsyncImage(
                             model = video.thumbnail,
@@ -74,18 +76,19 @@ fun EpisodesPanel(
                             modifier = Modifier.size(192.dp, 108.dp).clip(RoundedCornerShape(8.dp)).background(TileSurface),
                         )
                         Column(Modifier.padding(start = 16.dp)) {
-                            BasicText("E${video.episode} · ${video.title}", style = MachText.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            BasicText("E${video.episode} · ${video.title}", style = MachText.rowTitle.onSlate(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             video.overview?.let {
-                                BasicText(it, style = MachText.body, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                                BasicText(it, style = MachText.body.onSlate(), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                             }
                             if (video.id in watched) {
-                                BasicText("Watched", style = MachText.small, modifier = Modifier.padding(top = 8.dp))
+                                BasicText("Watched", style = MachText.small.onSlate(), modifier = Modifier.padding(top = 8.dp))
                             }
                             val state = library?.state
                             if (state != null && state.videoId == video.id && state.duration > 0) {
                                 val fraction = (state.timeOffset.toFloat() / state.duration).coerceIn(0f, 1f)
-                                Box(Modifier.padding(top = 8.dp).size(192.dp, 3.dp).background(ProgressTrack)) {
-                                    Box(Modifier.fillMaxWidth(fraction).height(3.dp).background(Color.White))
+                                val ink = LocalSlatePalette.current.ink
+                                Box(Modifier.padding(top = 8.dp).size(192.dp, 3.dp).background(ink.copy(alpha = ProgressTrack.alpha))) {
+                                    Box(Modifier.fillMaxWidth(fraction).height(3.dp).background(ink))
                                 }
                             }
                         }

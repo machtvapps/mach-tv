@@ -4,6 +4,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
@@ -68,17 +74,22 @@ fun failureMessage(errorCode: Int): String =
 fun LoadingChip(text: String, modifier: Modifier = Modifier) {
     BasicText(
         text,
-        style = MachText.small,
+        style = MachText.chip,
         modifier = modifier
-            .metalPanel(corner = null)
-            .padding(vertical = 10.dp, horizontal = 20.dp),
+            .drawBehind {
+                val radius = CornerRadius(6.dp.toPx())
+                drawRoundRect(Color(0x29FFFFFF), cornerRadius = radius)
+                val line = 1.dp.toPx()
+                drawRoundRect(Color(0x38FFFFFF), topLeft = Offset(line / 2f, line / 2f), size = Size(size.width - line, size.height - line), cornerRadius = radius, style = Stroke(line))
+            }
+            .padding(horizontal = 11.dp, vertical = 5.dp),
     )
 }
 
 @Composable
 fun FailurePanel(message: String, pillFocus: FocusRequester, onChooseStream: () -> Unit, modifier: Modifier = Modifier) {
-    MetalPanel(modifier) {
-        BasicText(message, style = MachText.body)
+    DialogCard(modifier) {
+        BasicText(message, style = MachText.body.onSlate())
         PillButton("Choose Stream", onChooseStream, Modifier.padding(top = 16.dp).focusRequester(pillFocus))
     }
 }

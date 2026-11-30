@@ -147,12 +147,13 @@ private fun BarIcon(glyph: String, name: String, onClick: () -> Unit, modifier: 
         Box(
             modifier
                 .fillMaxSize()
-                .metalBody(rest = false) { t }
+                .pillShadow(rest = 1f) { t }
+                .capsule(NIGHT_CAPSULE, rest = 1f) { t }
                 .onFocusChanged { focused = it.isFocused }
                 .clickable(interactionSource = null, indication = null, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            BasicText(glyph, style = MachText.barGlyph.copy(color = lerp(Color.White, MetalInk, t)))
+            BasicText(glyph, style = MachText.barGlyph.copy(color = lerp(Color.White, Color(0xDD000000), t)))
         }
     }
 }

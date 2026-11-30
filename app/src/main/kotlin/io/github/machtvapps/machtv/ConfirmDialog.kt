@@ -22,8 +22,8 @@ fun ConfirmDialog(title: String, action: String, onConfirm: () -> Unit, onCancel
             withFrameNanos { }
             confirm.requestFocus()
         }
-        MetalPanel(Modifier.onPreviewKeyEvent { it.nativeKeyEvent.repeatCount > 0 }) {
-            BasicText(title, style = MachText.panelTitle)
+        DialogCard(Modifier.onPreviewKeyEvent { it.nativeKeyEvent.repeatCount > 0 }) {
+            BasicText(title, style = MachText.panelTitle.onSlate())
             Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 PillButton("Cancel", { fade.close(onCancel) })
                 PillButton(action, { fade.close(onConfirm) }, Modifier.focusRequester(confirm))

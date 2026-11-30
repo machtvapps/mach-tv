@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,13 +30,25 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 val TOP_STRIP_HEIGHT = 56.dp
+private const val STRIP_HIDE_MS = 200
 
 val LocalFreshTab = staticCompositionLocalOf<(Section) -> Unit> { {} }
+
+class StripFocus {
+    var pending: Section? = null
+}
+
+val LocalStripFocus = staticCompositionLocalOf { StripFocus() }
+
+@Composable
+fun openedFromStrip(section: Section): Boolean {
+    val strip = LocalStripFocus.current
+    return remember { strip.pending == section }
+}
 
 @Composable
 fun TopStrip(
@@ -46,8 +60,16 @@ fun TopStrip(
     atTop: Boolean = true,
     onReturn: () -> Unit = {},
 ) {
-    val shown by animateFloatAsState(if (visible) 1f else 0f, tween(FOCUS_MS, easing = OutCubic), label = "strip")
-    val home = remember { FocusRequester() }
+    val shown by animateFloatAsState(if (visible) 1f else 0f, tween(STRIP_HIDE_MS, easing = OutCubic), label = "strip")
+    val tabs = remember { Section.entries.associateWith { FocusRequester() } }
+    val strip = LocalStripFocus.current
+    LaunchedEffect(Unit) {
+        if (strip.pending == current) {
+            withFrameNanos { }
+            tabs.getValue(current).requestFocus()
+            strip.pending = null
+        }
+    }
     var focused by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     val freshTab = LocalFreshTab.current
@@ -69,14 +91,17 @@ fun TopStrip(
             }
             .padding(horizontal = 48.dp)
             .onFocusChanged { focused = it.hasFocus }
-            .focusProperties { onEnter = { if (requestedFocusDirection != FocusDirection.Enter) home.requestFocus() } }
+            .focusProperties { onEnter = { if (requestedFocusDirection != FocusDirection.Enter) tabs.getValue(current).requestFocus() } }
             .focusGroup(),
     ) {
         NavPill(
             text = SEARCH_GLYPH,
             selected = current == Section.Search,
-            onClick = { onSection(Section.Search) },
-            modifier = Modifier.align(Alignment.CenterStart),
+            onClick = {
+                strip.pending = Section.Search
+                onSection(Section.Search)
+            },
+            modifier = Modifier.align(Alignment.CenterStart).focusRequester(tabs.getValue(Section.Search)),
             glyph = true,
         )
         Row(
@@ -90,9 +115,10 @@ fun TopStrip(
                     selected = section == current,
                     onClick = {
                         freshTab(section)
+                        strip.pending = section
                         onSection(section)
                     },
-                    modifier = if (section == Section.Home) Modifier.focusRequester(home) else Modifier,
+                    modifier = Modifier.focusRequester(tabs.getValue(section)),
                 )
             }
         }
@@ -116,17 +142,18 @@ fun TopStrip(
 fun NavPill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, glyph: Boolean = false) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    val colors = capsuleColors()
+    val rest = if (selected) 1f else 0f
     val t by animateFloatAsState(if (focused) 1f else 0f, tween(FOCUS_MS, easing = OutCubic), label = "nav")
-    val idle = (if (glyph) MachText.navGlyph else MachText.navPill).copy(color = NavIdle).onSlate(t)
     Box(
         modifier
             .height(36.dp)
-            .pillShadow(rest = if (selected) 1f else 0f) { t }
-            .metalBody(rest = selected) { t }
+            .pillShadow(rest = rest) { t }
+            .capsule(colors, rest) { t }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = if (glyph) 12.dp else 18.dp),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(text, style = idle.copy(color = lerp(if (selected) MetalText else idle.color, MetalInk, t)))
+        BasicText(text, style = capsuleText(if (glyph) MachText.navGlyph else MachText.navPill, colors, rest, t))
     }
 }

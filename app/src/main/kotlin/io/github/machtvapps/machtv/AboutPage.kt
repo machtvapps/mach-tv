@@ -112,22 +112,22 @@ fun AboutPage() {
                 modifier = Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)),
             )
             Column(Modifier.padding(start = 24.dp)) {
-                BasicText("Mach TV", style = MachText.panelTitle.copy(fontWeight = FontWeight.Normal, fontSize = 24.sp))
-                BasicText("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MachText.body)
-                BasicText("By terminalis", style = MachText.small, modifier = Modifier.padding(top = 18.dp))
+                BasicText("Mach TV", style = MachText.panelTitle.copy(fontWeight = FontWeight.Normal, fontSize = 24.sp).onSlate())
+                BasicText("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MachText.body.onSlate())
+                BasicText("By terminalis", style = MachText.small.onSlate(), modifier = Modifier.padding(top = 18.dp))
             }
         }
         BasicText(
             "Mach TV is a media center for Android TV, built on stremio-core.\n\nSource code available at https://github.com/machtvapps/mach-tv.",
-            style = MachText.body,
+            style = MachText.body.onSlate(),
             modifier = Modifier.padding(start = 8.dp, top = 16.dp, end = 8.dp, bottom = 8.dp),
         )
         PanelRow("Check for updates", ::checkNow, Modifier.focusRequester(check), glyph = UPDATES_GLYPH)
-        message?.let { BasicText(it, style = MachText.rowTitle, modifier = Modifier.padding(start = 8.dp, top = 16.dp, end = 8.dp)) }
+        message?.let { BasicText(it, style = MachText.rowTitle.onSlate(), modifier = Modifier.padding(start = 8.dp, top = 16.dp, end = 8.dp)) }
         release?.let { update ->
             if (update.notes.isNotEmpty()) {
-                BasicText("What's new", style = MachText.rowTitle, modifier = Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp))
-                BasicText(update.notes, style = MachText.body, modifier = Modifier.padding(horizontal = 8.dp))
+                BasicText("What's new", style = MachText.rowTitle.onSlate(), modifier = Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp))
+                BasicText(update.notes, style = MachText.body.onSlate(), modifier = Modifier.padding(horizontal = 8.dp))
             }
             PanelRow("Download and install", { install(update) }, Modifier.focusRequester(download), glyph = DOWNLOAD_GLYPH)
         }

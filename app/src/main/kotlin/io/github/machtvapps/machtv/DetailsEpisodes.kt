@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -78,7 +79,7 @@ fun DetailsEpisodes(
             returned.requestFocus()
         }
     }
-    MetalPanel(modifier) {
+    GlassCard(modifier) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (seasons.size > 1) {
                 seasons.forEach {
@@ -87,12 +88,12 @@ fun DetailsEpisodes(
                         { season = it },
                         if (it == season) Modifier.focusRequester(seasonFocus) else Modifier,
                         compact = true,
-                        selected = it == season,
+                        lit = it == season,
                         onHold = { onMarkSeason(it, !seasonWatched(meta.videos, it, watched)) },
                     )
                 }
             } else {
-                BasicText("Season $season", style = MachText.rowTitle, modifier = Modifier.padding(horizontal = 8.dp))
+                BasicText("Season $season", style = MachText.rowTitle.onSlate(), modifier = Modifier.padding(horizontal = 8.dp))
             }
         }
         LazyColumn(Modifier.padding(top = 16.dp), state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -117,18 +118,8 @@ fun DetailsEpisodes(
 
 @Composable
 private fun EpisodeCard(video: MetaVideo, progress: Float?, watched: Boolean, modifier: Modifier, onHold: () -> Unit, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val hold = remember { HoldState() }
-    Row(
-        modifier
-            .fillMaxWidth()
-            .metalCard(focused, rest = false)
-            .onFocusChanged { focused = it.isFocused }
-            .holdPress(hold, onHold)
-            .clickable(interactionSource = null, indication = null, onClick = hold.unlessHeld(onClick))
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    MenuCard(onClick, modifier, onHold = onHold, padding = PaddingValues(10.dp)) {
+        val ink = LocalSlatePalette.current.ink
         Box(Modifier.size(144.dp, 81.dp).clip(RoundedCornerShape(8.dp)).background(TileSurface)) {
             AsyncImage(model = video.thumbnail, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             progress?.let {
@@ -138,11 +129,11 @@ private fun EpisodeCard(video: MetaVideo, progress: Float?, watched: Boolean, mo
             }
         }
         Column(Modifier.padding(start = 16.dp)) {
-            BasicText("${video.episode}. ${video.title}", style = MachText.rowTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            BasicText("${video.episode}. ${video.title}", style = MachText.rowTitle.copy(color = ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
             listOfNotNull(airDate(video.released), if (watched) "Watched" else null)
                 .joinToString(" · ")
                 .takeIf { it.isNotEmpty() }
-                ?.let { BasicText(it, style = MachText.small, modifier = Modifier.padding(top = 6.dp)) }
+                ?.let { BasicText(it, style = MachText.small.onSlate(), modifier = Modifier.padding(top = 6.dp)) }
         }
     }
 }

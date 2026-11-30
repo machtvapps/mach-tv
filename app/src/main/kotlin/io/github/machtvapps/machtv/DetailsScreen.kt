@@ -37,6 +37,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import coil3.toBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.transformations
@@ -54,8 +60,14 @@ private sealed interface DetailsPanel {
     data class Trailer(val ytId: String) : DetailsPanel
 }
 
+private const val TEXT_LEFT = 64f / 960f
+private const val TEXT_RIGHT = 440f / 960f
+private const val TEXT_TOP = 48f / 540f
+private const val TEXT_BOTTOM = 492f / 540f
+private const val SCRIM_FADE = 96f / 960f
+
 private object BackdropScrim : Transformation() {
-    override val cacheKey = "backdrop-scrim"
+    override val cacheKey = "backdrop-scrim-shown"
 
     override suspend fun transform(input: Bitmap, size: coil3.size.Size): Bitmap {
         val output = input.copy(Bitmap.Config.ARGB_8888, true)
@@ -68,6 +80,9 @@ private object BackdropScrim : Transformation() {
         canvas.drawRect(0f, 0f, width, height, Paint().apply {
             shader = LinearGradient(0f, height * 0.5f, 0f, height, 0x00000000, 0xCC000000.toInt(), Shader.TileMode.CLAMP)
         })
+        val shown = CropWindow.of(output.width, output.height, 960f, 540f)
+        val alpha = scrimFor(output.regionPixels(shown.x(TEXT_LEFT), shown.y(TEXT_TOP), shown.x(TEXT_RIGHT), shown.y(TEXT_BOTTOM)), small = true)
+        canvas.horizontalScrim(width, height, alpha, width * shown.x(TEXT_RIGHT), width * shown.x(TEXT_RIGHT + SCRIM_FADE))
         return output
     }
 }
@@ -125,10 +140,24 @@ fun DetailsScreen(core: Core, type: String, id: String, onPlay: (Playback) -> Un
         }
     }
 
+    val backdropUrl = meta?.background
+    val backdrop = remember(backdropUrl) { backdropUrl?.let { ImageRequest.Builder(context).data(it).transformations(BackdropScrim).build() } }
+    var shownBackdrop by remember(backdrop) { mutableStateOf<Bitmap?>(null) }
+    val glass by produceState<ImageBitmap?>(null, shownBackdrop) {
+        value = null
+        val bitmap = shownBackdrop ?: return@produceState
+        val metrics = context.resources.displayMetrics
+        value = withContext(Dispatchers.Default) { bakeGlass(bitmap, metrics.widthPixels, metrics.heightPixels, metrics.density) }
+    }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        meta?.background?.let { url ->
-            val request = remember(url) { ImageRequest.Builder(context).data(url).transformations(BackdropScrim).build() }
-            AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        backdrop?.let { request ->
+            AsyncImage(
+                model = request,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+                onSuccess = { shownBackdrop = it.result.image.toBitmap() },
+            )
         }
         if (meta != null && panel == null) {
             Row(Modifier.fillMaxSize().padding(start = 64.dp, end = 48.dp, top = 48.dp, bottom = 48.dp)) {
@@ -146,9 +175,12 @@ fun DetailsScreen(core: Core, type: String, id: String, onPlay: (Playback) -> Un
                     }
                     val nextEpisode = if (type == "series") seriesVideo(meta.videos, library?.state?.videoId) else null
                     val playLabel = listOfNotNull(if (resumable) "Resume" else "Play", nextEpisode?.let { episodeTag(it) }).joinToString(" ")
-                    Row(Modifier.padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val facts = cardFacts(meta.links, meta.releaseInfo, meta.runtime)
-                        if (facts.isNotEmpty()) BasicText(facts, style = MachText.rowTitle.copy(shadow = heroBodyShadow()), modifier = Modifier.padding(end = 16.dp))
+                    genreFacts(meta.links).takeIf { it.isNotEmpty() }?.let {
+                        BasicText(it, style = MachText.rowTitle.copy(shadow = heroBodyShadow()), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 20.dp))
+                    }
+                    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val release = releaseFacts(meta.releaseInfo, meta.runtime)
+                        if (release.isNotEmpty()) BasicText(release, style = MachText.rowTitle.copy(shadow = heroBodyShadow()), modifier = Modifier.padding(end = 16.dp))
                         imdbRating(meta.links)?.let { RatingBadge(it) }
                     }
                     meta.description?.let {
@@ -183,7 +215,6 @@ fun DetailsScreen(core: Core, type: String, id: String, onPlay: (Playback) -> Un
                             if (inLibrary) BOOKMARK_FILL_GLYPH else BOOKMARK_GLYPH,
                             { metaJson?.let { core.dispatch(if (inLibrary) Action.RemoveFromLibrary(id) else Action.AddToLibrary(it)) } },
                             compact = true,
-                            selected = inLibrary,
                             glyph = true,
                         )
                         PillButton(
@@ -197,7 +228,6 @@ fun DetailsScreen(core: Core, type: String, id: String, onPlay: (Playback) -> Un
                                 if (streamsListed) right = streamFocus
                             },
                             compact = true,
-                            selected = watched,
                             glyph = true,
                         )
                     }
@@ -206,9 +236,10 @@ fun DetailsScreen(core: Core, type: String, id: String, onPlay: (Playback) -> Un
                 val addons = ctx?.profile?.addons.orEmpty()
                 val panelSize = Modifier.width(440.dp).fillMaxHeight()
                 val open = episode
+                CompositionLocalProvider(LocalGlassBackdrop provides glass) {
                 when {
-                    type != "series" -> StreamChoices(core, type, id, id, addons, "Streams", onPlay, panelSize, first = streamFocus)
-                    open != null -> StreamChoices(core, type, id, open.id, addons, "${episodeTag(open)} · ${open.title}", onPlay, panelSize, focusFirst = true)
+                    type != "series" -> StreamChoices(core, type, id, id, addons, "Streams", onPlay, panelSize, first = streamFocus, glass = true)
+                    open != null -> StreamChoices(core, type, id, open.id, addons, "${episodeTag(open)} · ${open.title}", onPlay, panelSize, focusFirst = true, glass = true)
                     else -> DetailsEpisodes(
                         meta = meta,
                         library = library,
@@ -226,6 +257,7 @@ fun DetailsScreen(core: Core, type: String, id: String, onPlay: (Playback) -> Un
                         },
                         modifier = panelSize,
                     )
+                }
                 }
             }
         }
