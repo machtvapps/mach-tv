@@ -15,6 +15,7 @@ import io.github.machtvapps.machtv.core.Engine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -41,6 +42,7 @@ class MachTvApp : Application() {
     private val materials = mutableStateMapOf<Boolean, ImageBitmap>()
     lateinit var rows: BoardRowFlows
         private set
+    val playing = MutableStateFlow(false)
 
     override fun onCreate() {
         super.onCreate()
@@ -49,7 +51,7 @@ class MachTvApp : Application() {
         core = Core.start(filesDir)
         bakeMaterials()
         rows = BoardRowFlows(core, scope)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) HomeScreenChannels(this, core).publishIn(scope)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) HomeScreenChannels(this, core).publishIn(scope, playing)
     }
 
     fun material(day: Boolean): ImageBitmap? = materials[day]
