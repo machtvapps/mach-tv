@@ -1,0 +1,3 @@
+Fixed: Mach TV no longer crashes on TVs without Android's TV provider.
+
+Changed: while a video plays, the home screen rows keep their progress bars as they were until you pause or close the player.
