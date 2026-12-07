@@ -5,6 +5,8 @@ import io.github.machtvapps.machtv.core.ContinueWatchingState
 import io.github.machtvapps.machtv.core.LibraryEntry
 import io.github.machtvapps.machtv.core.LibraryItemState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -15,6 +17,19 @@ class HomeScreenChannelsTest {
         LibraryEntry("tt0807840", "movie", "Elephants Dream", null),
         LibraryEntry("tt5311514", "movie", "Your Name", "https://example.org/name.jpg"),
     )
+
+    @Test
+    fun onlyProgressChangesAreProgressOnly() {
+        val before = listOf(
+            ChannelProgram("tt1254207", "movie", "Big Buck Bunny", "https://example.org/bunny.jpg", 1_000, 600_000),
+            ChannelProgram("tt5311514", "movie", "Your Name", "https://example.org/name.jpg"),
+        )
+        val ticked = listOf(before[0].copy(position = 2_000), before[1])
+        assertTrue(progressOnly(before, ticked))
+        assertFalse(progressOnly(null, ticked))
+        assertFalse(progressOnly(before, ticked.reversed()))
+        assertFalse(progressOnly(before, ticked.drop(1)))
+    }
 
     @Test
     fun movieLibraryKeepsMoviesWithPostersInOrder() {

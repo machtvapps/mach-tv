@@ -316,6 +316,10 @@ fun PlayerScreen(core: Core, initial: Playback) {
                 if (playbackState == Player.STATE_ENDED) core.dispatch(Action.PlayerEnded, Field.PLAYER)
             }
 
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                app.playing.value = isPlaying
+            }
+
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 paused = !playWhenReady
                 core.dispatch(Action.PlayerPausedChanged(!playWhenReady), Field.PLAYER)
@@ -341,6 +345,7 @@ fun PlayerScreen(core: Core, initial: Playback) {
                 core.dispatch(Action.PlayerTimeChanged(exo.currentPosition, exo.duration), Field.PLAYER)
             }
             exo.release()
+            app.playing.value = false
             core.dispatch(Action.Unload, Field.PLAYER)
             app.stopEngine()
         }

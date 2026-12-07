@@ -12,6 +12,7 @@ import io.github.machtvapps.machtv.core.ContinueWatchingState
 import io.github.machtvapps.machtv.core.Core
 import io.github.machtvapps.machtv.core.LibraryEntry
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -40,6 +41,9 @@ fun channelPrograms(channel: HomeChannel, watching: ContinueWatchingState?, libr
         HomeChannel.SeriesLibrary -> libraryPrograms(library, "series")
     }
 
+fun progressOnly(before: List<ChannelProgram>?, after: List<ChannelProgram>): Boolean =
+    before != null && before.map { it.copy(position = 0, duration = 0) } == after.map { it.copy(position = 0, duration = 0) }
+
 private fun libraryPrograms(library: List<LibraryEntry>, type: String): List<ChannelProgram> =
     library.filter { it.type == type }.mapNotNull { item -> item.poster?.let { ChannelProgram(item.id, item.type, item.name, it) } }
 
@@ -47,17 +51,29 @@ private fun libraryPrograms(library: List<LibraryEntry>, type: String): List<Cha
 class HomeScreenChannels(private val context: Context, private val core: Core) {
     private val resolver = context.contentResolver
 
-    fun publishIn(scope: CoroutineScope) {
+    fun publishIn(scope: CoroutineScope, playing: StateFlow<Boolean>) {
         scope.launch {
-            HomeChannel.entries.map { it to channelId(it) }.forEach { (channel, channelId) ->
+            if (!available()) return@launch
+            HomeChannel.entries.forEach { channel ->
+                val channelId = channelId(channel) ?: return@forEach
                 launch {
-                    combine(core.continueWatching, core.ctx) { watching, ctx -> channelPrograms(channel, watching, ctx?.library.orEmpty()) }
+                    var written: List<ChannelProgram>? = null
+                    combine(core.continueWatching, core.ctx, playing) { watching, ctx, active ->
+                        channelPrograms(channel, watching, ctx?.library.orEmpty()) to active
+                    }
                         .distinctUntilChanged()
-                        .collect { write(channelId, it) }
+                        .collect { (programs, active) ->
+                            if (programs == written || active && progressOnly(written, programs)) return@collect
+                            write(channelId, programs)
+                            written = programs
+                        }
                 }
             }
         }
     }
+
+    private fun available(): Boolean =
+        resolver.acquireContentProviderClient(TvContract.Channels.CONTENT_URI)?.let { it.close(); true } ?: false
 
     private fun write(channelId: Long, programs: List<ChannelProgram>) {
         resolver.delete(TvContract.buildPreviewProgramsUriForChannel(channelId), null, null)
@@ -67,7 +83,7 @@ class HomeScreenChannels(private val context: Context, private val core: Core) {
         )
     }
 
-    private fun channelId(channel: HomeChannel): Long {
+    private fun channelId(channel: HomeChannel): Long? {
         val columns = arrayOf(TvContract.Channels._ID, TvContract.Channels.COLUMN_INTERNAL_PROVIDER_ID)
         resolver.query(TvContract.Channels.CONTENT_URI, columns, null, null, null)?.use { cursor ->
             while (cursor.moveToNext()) {
@@ -80,8 +96,8 @@ class HomeScreenChannels(private val context: Context, private val core: Core) {
             put(TvContract.Channels.COLUMN_INTERNAL_PROVIDER_ID, channel.key)
             put(TvContract.Channels.COLUMN_APP_LINK_INTENT_URI, Intent(context, MainActivity::class.java).toUri(Intent.URI_INTENT_SCHEME))
         }
-        val id = ContentUris.parseId(resolver.insert(TvContract.Channels.CONTENT_URI, values)!!)
-        resolver.openOutputStream(TvContract.buildChannelLogoUri(id))!!.use {
+        val id = ContentUris.parseId(resolver.insert(TvContract.Channels.CONTENT_URI, values) ?: return null)
+        resolver.openOutputStream(TvContract.buildChannelLogoUri(id))?.use {
             BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher).compress(Bitmap.CompressFormat.PNG, 100, it)
         }
         TvContract.requestChannelBrowsable(context, id)
