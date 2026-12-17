@@ -65,7 +65,7 @@ adb shell am instrument -w -e class "$TESTS#addonsSurviveRestart" "$RUNNER"
 adb shell am instrument -w -e class io.github.machtvapps.machtv.core.EngineTest "$RUNNER"
 ```
 
-The core tests need network access. The second run starts a new process and checks what the first stored. The engine test plays a Torrentio result for Big Buck Bunny through the on-device engine, which joins the torrent swarm. It needs port 11470 free, so leave Mach TV's Player and Streaming engine page first.
+The core tests need network access. The second run starts a new process and checks what the first stored. The engine test plays a Torrentio result for Big Buck Bunny through the on-device engine, which joins the torrent swarm. It needs port 11479 free, so leave Mach TV's Player and Streaming engine page first.
 
 The audio decoders:
 
