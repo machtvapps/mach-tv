@@ -63,4 +63,7 @@ dependencies {
     implementation "androidx.media3:media3-exoplayer:1.11.1"
     implementation "androidx.annotation:annotation:1.9.1"
     compileOnly "org.checkerframework:checker-qual:3.43.0"
+    constraints {
+        implementation "com.google.guava:guava:33.7.2-android"
+    }
 }
