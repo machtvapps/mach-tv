@@ -66,6 +66,7 @@ fun releasedOrder(entries: List<LibraryEntry>, type: String?, released: Map<Stri
 
 @Composable
 fun LibraryScreen(core: Core, onDetails: (type: String, id: String) -> Unit, onSection: (Section) -> Unit, onExit: () -> Unit) {
+    val restarts by core.restarts.collectAsState()
     val library by core.library.collectAsState()
     val ctx by core.ctx.collectAsState()
     var filter by rememberSaveable { mutableStateOf(LibraryFilter.All) }
@@ -75,7 +76,7 @@ fun LibraryScreen(core: Core, onDetails: (type: String, id: String) -> Unit, onS
     val sortPill = remember { FocusRequester() }
     LaunchedEffect(Unit) { core.dispatch(Action.PullNotifications) }
     val sortKey = sort.key
-    LaunchedEffect(filter, sort) { if (sortKey != null) core.dispatch(Action.LoadLibrary(filter.type, sortKey), Field.LIBRARY) }
+    LaunchedEffect(filter, sort, restarts) { if (sortKey != null) core.dispatch(Action.LoadLibrary(filter.type, sortKey), Field.LIBRARY) }
     val app = LocalContext.current.applicationContext as MachTvApp
     val facts = app.libraryFacts.toMap()
     val source = if (sortKey != null) {

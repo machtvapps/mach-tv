@@ -37,6 +37,7 @@ fun HomeScreen(
 ) {
     val app = LocalContext.current.applicationContext as MachTvApp
     val focusManager = LocalFocusManager.current
+    val restarts by core.restarts.collectAsState()
     val home by core.home.collectAsState()
     val boardRows by app.rows.home.collectAsState()
     val continueWatching by core.continueWatching.collectAsState()
@@ -56,7 +57,7 @@ fun HomeScreen(
         core.dispatch(Action.RewindLibraryItem(item.id))
         core.dispatch(Action.DismissNotificationItem(item.id))
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(restarts) {
         core.dispatch(Action.LoadCatalogsWithExtra(type = null), Field.HOME)
     }
     RowsBoard(
