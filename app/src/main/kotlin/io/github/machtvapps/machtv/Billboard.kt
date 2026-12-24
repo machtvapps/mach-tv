@@ -44,14 +44,18 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.res.ResourcesCompat
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.request.allowHardware
 import coil3.toBitmap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 val BILLBOARD_HEIGHT = 312.dp
@@ -79,8 +83,10 @@ fun Billboard(titles: List<CardItem>, inPlace: Boolean, onOpen: (CardItem) -> Un
             }
         }
     }
-    LaunchedEffect(item, index, titles.size) {
-        painter.show(item?.let { BillboardContent(it, loadBitmap(context, it.backdrop), loadBitmap(context, it.wordmark), index, titles.size) })
+    LaunchedEffect(item, index, titles.size, painter.size) {
+        val size = painter.size ?: return@LaunchedEffect
+        val content = item?.let { BillboardContent(it, loadBitmap(context, it.backdrop), loadBitmap(context, it.wordmark), index, titles.size) }
+        painter.show(content?.let { withContext(Dispatchers.Default) { BillboardArtist(painter.type, it, size).paintScene() } })
     }
     LaunchedEffect(painter) { snapshotFlow { t }.collect(painter::focus) }
     Box(
@@ -140,70 +146,68 @@ fun Billboard(titles: List<CardItem>, inPlace: Boolean, onOpen: (CardItem) -> Un
 
 private suspend fun loadBitmap(context: Context, url: String?): Bitmap? {
     if (url == null) return null
-    val result = SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(url).build())
+    val result = SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(url).allowHardware(false).build())
     return (result as? SuccessResult)?.image?.toBitmap()
 }
 
 private class BillboardContent(val item: CardItem, val art: Bitmap?, val wordmark: Bitmap?, val index: Int, val count: Int)
 
-private class BillboardPainter(context: Context) : SurfaceHolder.Callback {
-    private val density = context.resources.displayMetrics.density
-    private val scaled = context.resources.displayMetrics.scaledDensity
-    private val bold = ResourcesCompat.getFont(context, R.font.inter_bold)
-    private val extraBold = ResourcesCompat.getFont(context, R.font.inter_extrabold)
-    private val semibold = ResourcesCompat.getFont(context, R.font.inter_semibold)
-    private val regular = ResourcesCompat.getFont(context, R.font.inter_regular)
-    private val icons = ResourcesCompat.getFont(context, R.font.cupertino_icons)
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
-    private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+private class BillboardScene(val picture: Bitmap, val watchLeft: Float, val watchTop: Float, val watchBottom: Float)
+
+private class BillboardType(context: Context) {
+    val density = context.resources.displayMetrics.density
+    val scaled = context.resources.displayMetrics.scaledDensity
+    val bold = ResourcesCompat.getFont(context, R.font.inter_bold)
+    val extraBold = ResourcesCompat.getFont(context, R.font.inter_extrabold)
+    val semibold = ResourcesCompat.getFont(context, R.font.inter_semibold)
+    val regular = ResourcesCompat.getFont(context, R.font.inter_regular)
+    val icons = ResourcesCompat.getFont(context, R.font.cupertino_icons)
+    val watchWidth = 80 * density + labelPaint().measureText(WATCH_LABEL)
+
+    fun labelPaint() = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = bold
         textSize = 16 * scaled
         letterSpacing = 0.3f / 16f
     }
-    private val glyphPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = icons
-        textSize = 24 * scaled
-        textAlign = Paint.Align.CENTER
-    }
-    private var holder: SurfaceHolder? = null
-    private var content: BillboardContent? = null
-    private var focus = 0f
+}
 
-    fun show(next: BillboardContent?) {
-        content = next
-        draw()
-    }
+private class BillboardArtist(private val type: BillboardType, private val shown: BillboardContent, private val size: IntSize) {
+    private val density = type.density
+    private val scaled = type.scaled
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+    private val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
 
-    fun focus(t: Float) {
-        focus = t
-        draw()
-    }
-
-    override fun surfaceCreated(holder: SurfaceHolder) {
-        this.holder = holder
-    }
-
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        this.holder = holder
-        draw()
-    }
-
-    override fun surfaceDestroyed(holder: SurfaceHolder) {
-        this.holder = null
+    fun paintScene(): BillboardScene {
+        val picture = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(picture)
+        val w = size.width.toFloat()
+        val h = size.height.toFloat()
+        val corner = CORNER_DP * density
+        val layout = Layout(w, h)
+        canvas.save()
+        canvas.clipPath(Path().apply { addRoundRect(0f, 0f, w, h, corner, corner, Path.Direction.CW) })
+        canvas.drawColor(TileSurface.toArgb())
+        shown.art?.let { drawCover(canvas, it, w, h) }
+        drawShade(canvas, w, h)
+        val top = layout.boxes().minOf { it.top }
+        canvas.verticalScrim(w, h, billboardScrim(layout), top - 40 * density, top)
+        canvas.restore()
+        drawText(canvas, layout)
+        picture.prepareToDraw()
+        return BillboardScene(picture, layout.capsuleLeft, layout.capsuleTop, layout.capsuleBottom)
     }
 
     private class TextBox(val left: Float, val top: Float, val right: Float, val bottom: Float, val small: Boolean, val lift: Float = 0f)
 
-    private inner class Layout(val shown: BillboardContent, val w: Float, val h: Float) {
+    private inner class Layout(val w: Float, val h: Float) {
         val pad = 40 * density
         val capsuleBottom = h - pad
         val capsuleTop = capsuleBottom - 48 * density
         val dotR = 4 * density
         val dotGap = 14 * density
         val dotsWidth = if (shown.count > 1) (shown.count - 1) * dotGap + 2 * dotR + 20 * density else 0f
-        val capsuleLeft = w - pad - dotsWidth - watchWidth()
-        val capsuleRight = capsuleLeft + watchWidth()
+        val capsuleLeft = w - pad - dotsWidth - type.watchWidth
+        val capsuleRight = capsuleLeft + type.watchWidth
         val factsBaseline = h - pad
         val facts = shown.item.facts
         val factsWidth: Float
@@ -211,11 +215,11 @@ private class BillboardPainter(context: Context) : SurfaceHolder.Callback {
         val titleBottom: Float
 
         init {
-            paint.typeface = semibold
+            paint.typeface = type.semibold
             paint.textSize = 16 * scaled
             factsWidth = if (facts.isEmpty()) 0f else paint.measureText(facts)
             description = shown.item.description?.let { text ->
-                bodyPaint.typeface = regular
+                bodyPaint.typeface = type.regular
                 bodyPaint.textSize = 14 * scaled
                 StaticLayout.Builder.obtain(text, 0, text.length, bodyPaint, (w * 0.46f).toInt())
                     .setMaxLines(3)
@@ -231,7 +235,7 @@ private class BillboardPainter(context: Context) : SurfaceHolder.Callback {
             if (facts.isNotEmpty()) add(TextBox(pad, factsBaseline - 16 * scaled, pad + factsWidth, factsBaseline + 4 * scaled, small = true))
             description?.let { add(TextBox(pad, titleBottom + 14 * density, pad + it.width, factsBaseline - 28 * density, small = true)) }
             if (shown.wordmark == null) {
-                paint.typeface = extraBold
+                paint.typeface = type.extraBold
                 paint.textSize = 34 * scaled
                 add(TextBox(pad, titleBottom - 26 * scaled, pad + paint.measureText(shown.item.title), titleBottom, small = false))
             }
@@ -240,20 +244,13 @@ private class BillboardPainter(context: Context) : SurfaceHolder.Callback {
         }
     }
 
-    private var measured: Triple<BillboardContent, Float, Int>? = null
-
     private fun billboardScrim(layout: Layout): Int {
-        measured?.let { (content, width, alpha) -> if (content === layout.shown && width == layout.w) return alpha }
         val scale = 0.25f
         val sample = Bitmap.createBitmap((layout.w * scale).toInt().coerceAtLeast(1), (layout.h * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(sample)
         canvas.scale(scale, scale)
         canvas.drawColor(TileSurface.toArgb())
-        layout.shown.art?.let { art ->
-            val soft = if (art.config == Bitmap.Config.HARDWARE) art.copy(Bitmap.Config.ARGB_8888, false) else art
-            drawCover(canvas, soft, layout.w, layout.h)
-            if (soft !== art) soft.recycle()
-        }
+        shown.art?.let { drawCover(canvas, it, layout.w, layout.h) }
         drawShade(canvas, layout.w, layout.h)
         val alpha = layout.boxes().maxOf { box ->
             val pixels = sample.regionPixels(box.left / layout.w, box.top / layout.h, box.right / layout.w, box.bottom / layout.h)
@@ -267,7 +264,6 @@ private class BillboardPainter(context: Context) : SurfaceHolder.Callback {
             scrimFor(pixels, box.small)
         }
         sample.recycle()
-        measured = Triple(layout.shown, layout.w, alpha)
         return alpha
     }
 
@@ -277,33 +273,6 @@ private class BillboardPainter(context: Context) : SurfaceHolder.Callback {
         paint.shader = LinearGradient(0f, h * 0.45f, 0f, h, 0x00000000, 0xB3000000.toInt(), Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, w, h, paint)
         paint.shader = null
-    }
-
-    private fun draw() {
-        val surface = holder?.surface?.takeIf { it.isValid } ?: return
-        val canvas = surface.lockHardwareCanvas()
-        try {
-            canvas.drawColor(android.graphics.Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-            val w = canvas.width.toFloat()
-            val h = canvas.height.toFloat()
-            val corner = CORNER_DP * density
-            val shown = content
-            val layout = shown?.let { Layout(it, w, h) }
-            canvas.save()
-            canvas.clipPath(Path().apply { addRoundRect(0f, 0f, w, h, corner, corner, Path.Direction.CW) })
-            canvas.drawColor(TileSurface.toArgb())
-            paint.color = android.graphics.Color.WHITE
-            shown?.art?.let { drawCover(canvas, it, w, h) }
-            drawShade(canvas, w, h)
-            if (layout != null) {
-                val top = layout.boxes().minOf { it.top }
-                canvas.verticalScrim(w, h, billboardScrim(layout), top - 40 * density, top)
-            }
-            canvas.restore()
-            if (layout != null) drawText(canvas, layout)
-        } finally {
-            surface.unlockCanvasAndPost(canvas)
-        }
     }
 
     private fun drawCover(canvas: android.graphics.Canvas, bitmap: Bitmap, w: Float, h: Float) {
@@ -316,13 +285,11 @@ private class BillboardPainter(context: Context) : SurfaceHolder.Callback {
     }
 
     private fun drawText(canvas: android.graphics.Canvas, layout: Layout) {
-        val shown = layout.shown
         val pad = layout.pad
         val shadow = 0x8A000000.toInt()
-        drawWatch(canvas, layout.capsuleLeft, layout.capsuleTop, layout.capsuleBottom)
         paint.setShadowLayer(4 * density, 0f, 2 * density, shadow)
         paint.color = android.graphics.Color.WHITE
-        paint.typeface = semibold
+        paint.typeface = type.semibold
         paint.textSize = 16 * scaled
         if (layout.facts.isNotEmpty()) canvas.drawText(layout.facts, pad, layout.factsBaseline, paint)
         shown.item.rating?.let { drawRating(canvas, it, pad + (if (layout.facts.isEmpty()) 0f else layout.factsWidth + 16 * density), layout.factsBaseline) }
@@ -345,7 +312,7 @@ private class BillboardPainter(context: Context) : SurfaceHolder.Callback {
             paint.clearShadowLayer()
             canvas.drawBitmap(wordmark, null, RectF(pad, titleBottom - lh, pad + lw, titleBottom), paint)
         } else {
-            paint.typeface = extraBold
+            paint.typeface = type.extraBold
             paint.textSize = 34 * scaled
             canvas.drawText(shown.item.title, pad, titleBottom, paint)
         }
@@ -361,13 +328,86 @@ private class BillboardPainter(context: Context) : SurfaceHolder.Callback {
         }
     }
 
-    private fun watchWidth(): Float = 24 * density + 32 * density + labelPaint.measureText(WATCH_LABEL) + 24 * density
+    private fun drawRating(canvas: android.graphics.Canvas, rating: String, left: Float, baseline: Float) {
+        paint.clearShadowLayer()
+        paint.typeface = type.bold
+        paint.textSize = 13 * scaled
+        val padX = 6 * density
+        val labelW = paint.measureText("IMDb") + padX * 2
+        val valueW = paint.measureText(rating) + padX * 2
+        val top = baseline - 17 * density
+        val bottom = baseline + 6 * density
+        val radius = 4 * density
+        paint.color = 0xB3000000.toInt()
+        canvas.drawRoundRect(left, top, left + labelW + valueW, bottom, radius, radius, paint)
+        paint.color = 0xFFF5C518.toInt()
+        canvas.drawRoundRect(left, top, left + labelW, bottom, radius, radius, paint)
+        paint.color = android.graphics.Color.BLACK
+        canvas.drawText("IMDb", left + padX, baseline, paint)
+        paint.color = android.graphics.Color.WHITE
+        canvas.drawText(rating, left + labelW + padX, baseline, paint)
+    }
+}
 
-    private fun drawWatch(canvas: android.graphics.Canvas, left: Float, top: Float, bottom: Float): Float {
+private class BillboardPainter(context: Context) : SurfaceHolder.Callback {
+    val type = BillboardType(context)
+    var size by mutableStateOf<IntSize?>(null)
+        private set
+    private val density = type.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val labelPaint = type.labelPaint()
+    private val glyphPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = type.icons
+        textSize = 24 * type.scaled
+        textAlign = Paint.Align.CENTER
+    }
+    private var holder: SurfaceHolder? = null
+    private var scene: BillboardScene? = null
+    private var focus = 0f
+
+    fun show(next: BillboardScene?) {
+        scene = next
+        draw()
+    }
+
+    fun focus(t: Float) {
+        focus = t
+        draw()
+    }
+
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        this.holder = holder
+    }
+
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        this.holder = holder
+        size = IntSize(width, height)
+        draw()
+    }
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        this.holder = null
+    }
+
+    private fun draw() {
+        val surface = holder?.surface?.takeIf { it.isValid } ?: return
+        val canvas = surface.lockHardwareCanvas()
+        try {
+            canvas.drawColor(android.graphics.Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+            scene?.let {
+                canvas.drawBitmap(it.picture, 0f, 0f, null)
+                drawWatch(canvas, it.watchLeft, it.watchTop, it.watchBottom)
+            }
+        } finally {
+            surface.unlockCanvasAndPost(canvas)
+        }
+    }
+
+    private fun drawWatch(canvas: android.graphics.Canvas, left: Float, top: Float, bottom: Float) {
         val t = focus
         val label = WATCH_LABEL
         val h = bottom - top
-        val right = left + watchWidth()
+        val right = left + type.watchWidth
         val w = right - left
         val r = h / 2f
         val rest = focusShadow(w.toInt(), h.toInt(), r, blurPx(4f, density))
@@ -395,7 +435,6 @@ private class BillboardPainter(context: Context) : SurfaceHolder.Callback {
         labelPaint.color = ink
         val lm = labelPaint.fontMetrics
         canvas.drawText(label, left + 24 * density + 32 * density, middle - (lm.ascent + lm.descent) / 2f, labelPaint)
-        return right
     }
 
     private fun blend(from: Int, to: Int, t: Float): Int = android.graphics.Color.argb(
@@ -404,24 +443,4 @@ private class BillboardPainter(context: Context) : SurfaceHolder.Callback {
         (android.graphics.Color.green(from) + (android.graphics.Color.green(to) - android.graphics.Color.green(from)) * t).toInt(),
         (android.graphics.Color.blue(from) + (android.graphics.Color.blue(to) - android.graphics.Color.blue(from)) * t).toInt(),
     )
-
-    private fun drawRating(canvas: android.graphics.Canvas, rating: String, left: Float, baseline: Float) {
-        paint.clearShadowLayer()
-        paint.typeface = bold
-        paint.textSize = 13 * scaled
-        val padX = 6 * density
-        val labelW = paint.measureText("IMDb") + padX * 2
-        val valueW = paint.measureText(rating) + padX * 2
-        val top = baseline - 17 * density
-        val bottom = baseline + 6 * density
-        val radius = 4 * density
-        paint.color = 0xB3000000.toInt()
-        canvas.drawRoundRect(left, top, left + labelW + valueW, bottom, radius, radius, paint)
-        paint.color = 0xFFF5C518.toInt()
-        canvas.drawRoundRect(left, top, left + labelW, bottom, radius, radius, paint)
-        paint.color = android.graphics.Color.BLACK
-        canvas.drawText("IMDb", left + padX, baseline, paint)
-        paint.color = android.graphics.Color.WHITE
-        canvas.drawText(rating, left + labelW + padX, baseline, paint)
-    }
 }
