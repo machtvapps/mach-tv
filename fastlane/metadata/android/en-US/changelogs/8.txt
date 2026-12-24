@@ -1,0 +1,1 @@
+Changed: the billboard's picture and text are drawn once per title instead of on every move, so moving on and off it takes the TV less work.
