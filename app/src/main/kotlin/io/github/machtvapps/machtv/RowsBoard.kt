@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -80,7 +81,8 @@ fun RowsBoard(
 ) {
     var cardsFocused by remember { mutableStateOf(false) }
     var listFocused by remember { mutableStateOf(false) }
-    var loadedRange by remember { mutableIntStateOf(0) }
+    val restarts by core.restarts.collectAsState()
+    var loadedRange by remember(restarts) { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
     val listRequester = remember { FocusRequester() }
     val returnRequester = remember { FocusRequester() }
@@ -93,7 +95,7 @@ fun RowsBoard(
     val rowBringIntoView = LocalBringIntoViewSpec.current
     val leadingItems = if (billboard.isEmpty()) 0 else 1
     val billboardInPlace by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 } }
-    LaunchedEffect(listState, boardSize, leadingRows, leadingItems) {
+    LaunchedEffect(listState, boardSize, leadingRows, leadingItems, restarts) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.collect { last ->
             val wanted = (last - leadingItems - leadingRows + RANGE_AHEAD).coerceIn(0, boardSize)
             if (wanted > loadedRange) {

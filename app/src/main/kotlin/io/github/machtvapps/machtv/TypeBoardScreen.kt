@@ -65,6 +65,7 @@ fun TypeBoardScreen(
     val movies = type == "movie"
     val fromStrip = openedFromStrip(if (movies) Section.Movies else Section.Series)
     val app = LocalContext.current.applicationContext as MachTvApp
+    val restarts by core.restarts.collectAsState()
     val rows by (if (movies) app.rows.movies else app.rows.series).collectAsState()
     val posters by app.rows.seeAll.collectAsState()
     val ctx by core.ctx.collectAsState()
@@ -89,10 +90,10 @@ fun TypeBoardScreen(
     }
     val scope = rememberCoroutineScope()
     val billboardInPlace by remember { derivedStateOf { gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0 } }
-    LaunchedEffect(type) {
+    LaunchedEffect(type, restarts) {
         core.dispatch(Action.LoadCatalogsWithExtra(type), if (movies) Field.MOVIES else Field.SERIES)
     }
-    LaunchedEffect(request) {
+    LaunchedEffect(request, restarts) {
         if (request != null && core.catalog.value?.selected?.request != request) core.dispatch(Action.LoadCatalogWithFilters(request), Field.CATALOG)
     }
     val current = posters.takeIf { request != null && it.request == request }

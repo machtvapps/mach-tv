@@ -51,12 +51,13 @@ fun KidsScreen(
     onSeeAll: (ResourceRequest, String, Boolean?) -> Unit,
 ) {
     val app = LocalContext.current.applicationContext as MachTvApp
+    val restarts by core.restarts.collectAsState()
     val rows by app.rows.kids.collectAsState()
     val billboardSeed = remember { Random.nextLong() }
     val featured = rows.filter { it.key == KidsRow.FeaturedMovies.name || it.key == KidsRow.FeaturedSeries.name }
     val billboard = remember(rows) { billboardTitles(featured.map { it.items }, Random(billboardSeed)) }
     val shown = if (featured.any { it.items.isEmpty() }) emptyList() else rows
-    LaunchedEffect(Unit) {
+    LaunchedEffect(restarts) {
         core.dispatch(Action.LoadCatalogsWithExtra(type = null, extra = listOf(ExtraValue("genre", KIDS_GENRE))), Field.KIDS)
         core.dispatch(Action.LoadCatalogRange(start = 0, end = KIDS_RANGE_END), Field.KIDS)
     }

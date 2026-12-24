@@ -52,6 +52,7 @@ fun SearchScreen(
     onExit: () -> Unit,
     onSeeAll: (ResourceRequest, String) -> Unit,
 ) {
+    val restarts by core.restarts.collectAsState()
     val local by core.localSearch.collectAsState()
     val app = LocalContext.current.applicationContext as MachTvApp
     val searchRows by app.rows.search.collectAsState()
@@ -61,8 +62,15 @@ fun SearchScreen(
     val returnRequester = remember { FocusRequester() }
     val lastFocus = rememberSaveable(saver = FocusMemorySaver) { FocusMemory() }
     val fromStrip = openedFromStrip(Section.Search)
-    LaunchedEffect(Unit) {
+    fun search(text: String) {
+        core.dispatch(Action.LoadCatalogsWithExtra(type = null, extra = listOf(ExtraValue("search", text))), Field.SEARCH)
+        core.dispatch(Action.LoadCatalogRange(start = 0, end = SEARCH_RANGE_END), Field.SEARCH)
+    }
+    LaunchedEffect(restarts) {
         if (core.localSearch.value?.ready != true) core.dispatch(Action.LoadLocalSearch, Field.LOCAL_SEARCH)
+        if (core.search.value?.selected == null) submitted?.let(::search)
+    }
+    LaunchedEffect(Unit) {
         withFrameNanos { }
         if (fromStrip) return@LaunchedEffect
         if (lastFocus.item == null || !returnRequester.requestFocus(FocusDirection.Enter)) fieldRequester.requestFocus()
@@ -71,8 +79,7 @@ fun SearchScreen(
         val text = query.trim()
         if (text.isEmpty()) return
         submitted = text
-        core.dispatch(Action.LoadCatalogsWithExtra(type = null, extra = listOf(ExtraValue("search", text))), Field.SEARCH)
-        core.dispatch(Action.LoadCatalogRange(start = 0, end = SEARCH_RANGE_END), Field.SEARCH)
+        search(text)
     }
     val rows = if (submitted == null) emptyList() else searchRows
     val suggestions = if (query.isBlank()) emptyList() else local?.searchResults.orEmpty()

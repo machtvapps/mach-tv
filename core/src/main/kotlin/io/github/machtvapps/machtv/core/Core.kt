@@ -40,6 +40,7 @@ class Core private constructor() {
     private val metaDetailsState = MutableStateFlow<MetaDetailsState?>(null)
     private val playerState = MutableStateFlow<PlayerState?>(null)
     private val continueWatchingState = MutableStateFlow<ContinueWatchingState?>(null)
+    private val restartCount = MutableStateFlow(0)
     private val coreEvents = MutableSharedFlow<CoreEvent>(extraBufferCapacity = 64)
     @Volatile private var ctxJson: JsonObject? = null
     private val boardVersions = mutableMapOf(Field.MOVIES to 0L, Field.SERIES to 0L)
@@ -58,6 +59,7 @@ class Core private constructor() {
     val metaDetails: StateFlow<MetaDetailsState?> = metaDetailsState.asStateFlow()
     val player: StateFlow<PlayerState?> = playerState.asStateFlow()
     val continueWatching: StateFlow<ContinueWatchingState?> = continueWatchingState.asStateFlow()
+    val restarts: StateFlow<Int> = restartCount.asStateFlow()
     val events: SharedFlow<CoreEvent> = coreEvents.asSharedFlow()
 
     fun installedAddon(transportUrl: String): JsonObject? =
@@ -79,6 +81,7 @@ class Core private constructor() {
         } finally {
             Field.entries.forEach(::refresh)
             startEventLoop()
+            restartCount.value++
         }
         val failed = outcome.missingAddons.filterNot { installAddon(it) }
         return BackupRestore(outcome.restored, outcome.missingAddons.size - failed.size, failed)
