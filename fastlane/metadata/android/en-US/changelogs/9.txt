@@ -1,0 +1,1 @@
+Fixed: after importing a backup, the page you were on no longer stays empty until Mach TV is restarted.
