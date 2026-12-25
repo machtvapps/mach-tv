@@ -283,6 +283,19 @@ sealed class Action {
         override fun toJson() = playerAction("PausedChanged", buildJsonObject { put("paused", paused) })
     }
 
+    data object PlayerVideoParamsChanged : Action() {
+        override fun toJson() = playerAction(
+            "VideoParamsChanged",
+            buildJsonObject {
+                putJsonObject("videoParams") {
+                    put("hash", JsonNull)
+                    put("size", JsonNull)
+                    put("filename", JsonNull)
+                }
+            },
+        )
+    }
+
     data object PlayerNextVideo : Action() {
         override fun toJson() = playerAction("NextVideo")
     }

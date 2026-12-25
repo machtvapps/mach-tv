@@ -52,7 +52,7 @@ import io.github.machtvapps.machtv.core.meta
 import io.github.machtvapps.machtv.core.readySubtitles
 import io.github.machtvapps.machtv.core.resourcePath
 import io.github.machtvapps.machtv.core.resourceRequest
-import io.github.machtvapps.machtv.core.settled
+import io.github.machtvapps.machtv.core.subtitlesSettled
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -236,6 +236,7 @@ fun PlayerScreen(core: Core, initial: Playback) {
             return@LaunchedEffect
         }
         streamUrl = url
+        if (state?.subtitles.isNullOrEmpty()) core.dispatch(Action.PlayerVideoParamsChanged, Field.PLAYER)
         val resume = state?.libraryItem?.state
             ?.takeIf { it.videoId == null || it.videoId == playback.videoId }
             ?.timeOffset ?: 0L
@@ -259,7 +260,7 @@ fun PlayerScreen(core: Core, initial: Playback) {
     }
 
     val addonSubtitles = playerState?.subtitles.orEmpty().flatMap { it.readySubtitles() }
-    val addonsSettled = playerState?.subtitles.orEmpty().all { it.settled() }
+    val addonsSettled = playerState?.subtitlesSettled() == true
     LaunchedEffect(tracks, addonSubtitles, addonsSettled, settings.subtitlesLanguage, settings.secondarySubtitlesLanguage) {
         if (autoSubtitleDone || tracks.isEmpty()) return@LaunchedEffect
         val embedded = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }

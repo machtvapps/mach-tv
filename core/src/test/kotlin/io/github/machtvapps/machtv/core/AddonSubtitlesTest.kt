@@ -1,5 +1,6 @@
 package io.github.machtvapps.machtv.core
 
+import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,5 +14,18 @@ class AddonSubtitlesTest {
         assertTrue(subtitles(Loadable("Err")).settled())
         assertFalse(subtitles(Loadable("Loading")).settled())
         assertFalse(subtitles(null).settled())
+    }
+
+    @Test
+    fun anEmptyListSettlesOnlyOnceVideoParamsAreKnown() {
+        assertFalse(PlayerState().subtitlesSettled())
+        assertTrue(PlayerState(videoParams = JsonObject(emptyMap())).subtitlesSettled())
+    }
+
+    @Test
+    fun aListSettlesWhenEveryAddonHasAnswered() {
+        val ready = subtitles(Loadable("Ready"))
+        assertTrue(PlayerState(subtitles = listOf(ready)).subtitlesSettled())
+        assertFalse(PlayerState(subtitles = listOf(ready, subtitles(Loadable("Loading")))).subtitlesSettled())
     }
 }
