@@ -37,6 +37,17 @@ fun SubtitlesScreen(core: Core) {
                 ) { update("subtitlesLanguage", if (it == 0) JsonNull else JsonPrimitive(LANGUAGES[it - 1].code)) },
             )
         })
+        if (settings.subtitlesLanguage != null) {
+            SettingRow("Fallback subtitle language", languageName(settings.secondarySubtitlesLanguage, "Off"), {
+                panel.push(
+                    choicePage(
+                        "Fallback subtitle language",
+                        listOf("Off") + names,
+                        settings.secondarySubtitlesLanguage?.let { code -> LANGUAGES.indexOfFirst { sameLanguage(it.code, code) } + 1 } ?: 0,
+                    ) { update("secondarySubtitlesLanguage", if (it == 0) JsonNull else JsonPrimitive(LANGUAGES[it - 1].code)) },
+                )
+            })
+        }
         SettingRow(
             "Subtitle size",
             SubtitleSize.entries.firstOrNull { it.percent == settings.subtitlesSize }?.label ?: "${settings.subtitlesSize}%",

@@ -52,6 +52,7 @@ import io.github.machtvapps.machtv.core.meta
 import io.github.machtvapps.machtv.core.readySubtitles
 import io.github.machtvapps.machtv.core.resourcePath
 import io.github.machtvapps.machtv.core.resourceRequest
+import io.github.machtvapps.machtv.core.settled
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -128,6 +129,7 @@ fun PlayerScreen(core: Core, initial: Playback) {
     var cues by remember { mutableStateOf("") }
     var activeSubtitle by remember { mutableStateOf<Subtitle?>(null) }
     var autoSubtitleDone by remember { mutableStateOf(false) }
+    var fallbackActive by remember { mutableStateOf(false) }
     val rootFocus = remember { FocusRequester() }
     val playFocus = remember { FocusRequester() }
     val failureFocus = remember { FocusRequester() }
@@ -180,6 +182,10 @@ fun PlayerScreen(core: Core, initial: Playback) {
         }
     }
 
+    fun preferSubtitles(language: String?) {
+        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setPreferredTextLanguage(language).build()
+    }
+
     fun attachSubtitle(subtitle: Subtitle) {
         val url = streamUrl ?: return
         activeSubtitle = subtitle
@@ -202,7 +208,12 @@ fun PlayerScreen(core: Core, initial: Playback) {
         failure = null
         cues = ""
         activeSubtitle = null
+        tracks = Tracks.EMPTY
         autoSubtitleDone = false
+        if (fallbackActive) {
+            fallbackActive = false
+            preferSubtitles(settings.subtitlesLanguage)
+        }
         core.dispatch(Action.Unload, Field.PLAYER)
         withTimeoutOrNull(PLAYER_LOAD_MS) { core.player.first { it?.stream == null } }
         core.dispatch(
@@ -248,13 +259,16 @@ fun PlayerScreen(core: Core, initial: Playback) {
     }
 
     val addonSubtitles = playerState?.subtitles.orEmpty().flatMap { it.readySubtitles() }
-    LaunchedEffect(tracks, addonSubtitles, settings.subtitlesLanguage) {
+    val addonsSettled = playerState?.subtitles.orEmpty().all { it.settled() }
+    LaunchedEffect(tracks, addonSubtitles, addonsSettled, settings.subtitlesLanguage, settings.secondarySubtitlesLanguage) {
         if (autoSubtitleDone || tracks.isEmpty()) return@LaunchedEffect
         val embedded = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
             .flatMap { group -> (0 until group.length).map { group.getTrackFormat(it).language } }
-        val pick = autoSubtitle(settings.subtitlesLanguage, embedded, addonSubtitles) ?: return@LaunchedEffect
+        val pick = autoSubtitle(settings.subtitlesLanguage, settings.secondarySubtitlesLanguage, embedded, addonSubtitles, addonsSettled)
+            ?: return@LaunchedEffect
         autoSubtitleDone = true
-        attachSubtitle(pick)
+        fallbackActive = pick.language != settings.subtitlesLanguage
+        if (pick.addon != null) attachSubtitle(pick.addon) else preferSubtitles(pick.language)
     }
 
     val loading = failure == null && (exoState == Player.STATE_IDLE || exoState == Player.STATE_BUFFERING)
@@ -433,7 +447,13 @@ fun PlayerScreen(core: Core, initial: Playback) {
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                         .build()
                 }
-                TracksPanel("Subtitles", listOf(off) + exoTrackChoices(exo, tracks, C.TRACK_TYPE_TEXT) + addonChoices) { panel = null }
+                val choices = (listOf(off) + exoTrackChoices(exo, tracks, C.TRACK_TYPE_TEXT) + addonChoices).map { choice ->
+                    choice.copy(select = {
+                        autoSubtitleDone = true
+                        choice.select()
+                    })
+                }
+                TracksPanel("Subtitles", choices) { panel = null }
             }
             PlayerPanel.Audio -> TracksPanel("Audio", exoTrackChoices(exo, tracks, C.TRACK_TYPE_AUDIO)) { panel = null }
             PlayerPanel.StreamInfo -> StreamInfoPanel(

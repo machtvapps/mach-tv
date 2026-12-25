@@ -42,6 +42,7 @@ data class ProfileState(val addons: List<AddonDescriptor>, val settings: Profile
 data class ProfileSettings(
     val audioLanguage: String? = null,
     val subtitlesLanguage: String? = null,
+    val secondarySubtitlesLanguage: String? = null,
     val subtitlesSize: Int = 100,
     val subtitlesTextColor: String = "#FFFFFFFF",
     val subtitlesBackgroundColor: String = "#00000000",
@@ -250,6 +251,8 @@ fun AddonSubtitles.readySubtitles(): List<Subtitle> {
     val items = content?.takeIf { it.type == "Ready" }?.content
     return if (items != null) coreJson.decodeFromJsonElement(items) else emptyList()
 }
+
+fun AddonSubtitles.settled(): Boolean = content != null && content.type != "Loading"
 
 fun MetaDetailsState.metaJson(): JsonObject? =
     metaItems.firstOrNull { it.content?.type == "Ready" }?.content?.content as? JsonObject

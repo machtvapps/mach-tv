@@ -12,6 +12,10 @@ val LANGUAGES = listOf(
     Language("ger", "German", listOf("de", "deu")),
     Language("ita", "Italian", listOf("it")),
     Language("por", "Portuguese", listOf("pt")),
+    Language("pt-br", "Portuguese (Brazil)", listOf("pob")),
+    Language("cat", "Catalan", listOf("ca")),
+    Language("glg", "Galician", listOf("gl")),
+    Language("baq", "Basque", listOf("eu", "eus")),
     Language("dut", "Dutch", listOf("nl", "nld")),
     Language("swe", "Swedish", listOf("sv")),
     Language("nor", "Norwegian", listOf("no", "nb", "nob")),
@@ -19,18 +23,33 @@ val LANGUAGES = listOf(
     Language("fin", "Finnish", listOf("fi")),
     Language("pol", "Polish", listOf("pl")),
     Language("cze", "Czech", listOf("cs", "ces")),
+    Language("slo", "Slovak", listOf("sk", "slk")),
+    Language("slv", "Slovenian", listOf("sl")),
+    Language("hrv", "Croatian", listOf("hr")),
+    Language("bos", "Bosnian", listOf("bs")),
+    Language("srp", "Serbian", listOf("sr", "scc")),
+    Language("mac", "Macedonian", listOf("mk", "mkd")),
+    Language("bul", "Bulgarian", listOf("bg")),
+    Language("alb", "Albanian", listOf("sq", "sqi")),
     Language("hun", "Hungarian", listOf("hu")),
     Language("rum", "Romanian", listOf("ro", "ron")),
     Language("gre", "Greek", listOf("el", "ell")),
     Language("tur", "Turkish", listOf("tr")),
     Language("rus", "Russian", listOf("ru")),
     Language("ukr", "Ukrainian", listOf("uk")),
+    Language("lit", "Lithuanian", listOf("lt")),
+    Language("lav", "Latvian", listOf("lv")),
+    Language("est", "Estonian", listOf("et")),
     Language("ara", "Arabic", listOf("ar")),
     Language("heb", "Hebrew", listOf("he", "iw")),
+    Language("per", "Persian", listOf("fa", "fas")),
     Language("hin", "Hindi", listOf("hi")),
+    Language("ben", "Bengali", listOf("bn")),
+    Language("mal", "Malayalam", listOf("ml")),
     Language("jpn", "Japanese", listOf("ja")),
     Language("kor", "Korean", listOf("ko")),
     Language("chi", "Chinese", listOf("zh", "zho")),
+    Language("zh-hant", "Chinese (Traditional)", listOf("zht", "zh-tw", "zh-hk")),
     Language("tha", "Thai", listOf("th")),
     Language("vie", "Vietnamese", listOf("vi")),
     Language("ind", "Indonesian", listOf("id", "in")),
@@ -54,9 +73,12 @@ enum class SubtitleBackground(val value: String, val label: String) {
     Black("#000000FF", "Black"),
 }
 
+private fun listedLanguage(code: String): Language? = LANGUAGES.firstOrNull { it.code == code || code in it.aliases }
+
 private fun canonicalLanguage(code: String): String {
-    val base = code.lowercase().substringBefore('-')
-    return LANGUAGES.firstOrNull { it.code == base || base in it.aliases }?.code ?: base
+    val full = code.lowercase()
+    val base = full.substringBefore('-')
+    return (listedLanguage(full) ?: listedLanguage(base))?.code ?: base
 }
 
 fun sameLanguage(a: String?, b: String?): Boolean = a != null && b != null && canonicalLanguage(a) == canonicalLanguage(b)
@@ -75,7 +97,12 @@ fun parseRgba(value: String): Color? {
     )
 }
 
-fun autoSubtitle(language: String?, embedded: List<String?>, addon: List<Subtitle>): Subtitle? {
+data class AutoSubtitle(val language: String, val addon: Subtitle?)
+
+fun autoSubtitle(language: String?, fallback: String?, embedded: List<String?>, addon: List<Subtitle>, addonsSettled: Boolean): AutoSubtitle? {
     if (language == null || embedded.any { sameLanguage(it, language) }) return null
-    return addon.firstOrNull { sameLanguage(it.lang, language) }
+    addon.firstOrNull { sameLanguage(it.lang, language) }?.let { return AutoSubtitle(language, it) }
+    if (fallback == null || !addonsSettled) return null
+    if (embedded.any { sameLanguage(it, fallback) }) return AutoSubtitle(fallback, null)
+    return addon.firstOrNull { sameLanguage(it.lang, fallback) }?.let { AutoSubtitle(fallback, it) }
 }
