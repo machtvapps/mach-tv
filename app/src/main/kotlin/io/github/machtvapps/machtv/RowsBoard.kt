@@ -91,6 +91,7 @@ fun RowsBoard(
     var initialFocusDone by remember { mutableStateOf(false) }
     val fromStrip = openedFromStrip(section)
     var billboardFocused by remember { mutableStateOf(false) }
+    var billboardMissing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val rowBringIntoView = LocalBringIntoViewSpec.current
     val leadingItems = if (billboard.isEmpty()) 0 else 1
@@ -117,8 +118,14 @@ fun RowsBoard(
         }
     }
     LaunchedEffect(billboard.isNotEmpty()) {
+        if (billboard.isEmpty()) {
+            billboardMissing = true
+            return@LaunchedEffect
+        }
+        if (billboardMissing && !listFocused && listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
+        billboardMissing = false
         val first = rows.firstOrNull()
-        if (billboard.isNotEmpty() && initialFocusDone && listFocused && lastFocus.row == first?.key && lastFocus.item == first?.items?.firstOrNull()?.id) {
+        if (initialFocusDone && listFocused && lastFocus.row == first?.key && lastFocus.item == first?.items?.firstOrNull()?.id) {
             listState.scrollToItem(0)
             withFrameNanos { }
             billboardRequester.requestFocus()
