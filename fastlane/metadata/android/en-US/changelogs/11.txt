@@ -1,0 +1,3 @@
+New: 19 more audio and subtitle languages, among them Croatian, Serbian, Bosnian, Macedonian and Bulgarian, and a fallback subtitle language for when nothing is found in your first one. Both are in Settings, under Subtitles & audio.
+
+Fixed: some streams never got subtitles from addons such as OpenSubtitles.
