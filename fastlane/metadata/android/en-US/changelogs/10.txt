@@ -1,0 +1,1 @@
+Fixed: after importing a backup, Home shows the billboard again instead of opening below it, and the suggestions under the search box come back.
