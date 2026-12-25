@@ -329,6 +329,44 @@ mod tests {
         );
     }
 
+    fn subtitle_requests(behavior_hints: serde_json::Value, video_params_changed: bool) -> Vec<serde_json::Value> {
+        let _guard = crate::lock_globals();
+        let dir = tempdir().unwrap();
+        initialize(dir.path().to_path_buf()).unwrap();
+        let load = serde_json::json!({"action": "Load", "args": {"model": "Player", "args": {
+            "stream": {"url": "https://example.com/video.mp4", "behaviorHints": behavior_hints},
+            "subtitlesPath": {"resource": "subtitles", "type": "movie", "id": "tt1254207", "extra": []}
+        }}});
+        dispatch(&load.to_string(), Some("player")).unwrap();
+        if video_params_changed {
+            dispatch(
+                r#"{"action":"Player","args":{"action":"VideoParamsChanged","args":{"videoParams":{"hash":null,"size":null,"filename":null}}}}"#,
+                Some("player"),
+            )
+            .unwrap();
+        }
+        let player = get_state("player");
+        shutdown().unwrap();
+        let player: serde_json::Value = serde_json::from_str(&player.unwrap()).unwrap();
+        assert_eq!(player["stream"]["type"], "Ready");
+        player["subtitles"].as_array().unwrap().iter().map(|list| list["request"]["path"].clone()).collect()
+    }
+
+    #[test]
+    fn a_stream_with_a_hint_requests_addon_subtitles() {
+        let requests = subtitle_requests(serde_json::json!({"filename": "video.mp4"}), false);
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0]["extra"], serde_json::json!([["filename", "video.mp4"]]));
+    }
+
+    #[test]
+    fn a_stream_without_hints_requests_addon_subtitles_once_video_params_change() {
+        assert!(subtitle_requests(serde_json::json!({}), false).is_empty());
+        let requests = subtitle_requests(serde_json::json!({}), true);
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0]["extra"], serde_json::json!([]));
+    }
+
     #[test]
     fn continue_watching_preview_starts_empty() {
         let _guard = crate::lock_globals();

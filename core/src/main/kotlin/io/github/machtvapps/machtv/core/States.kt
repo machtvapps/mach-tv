@@ -151,6 +151,7 @@ data class PlayerState(
     val nextStreams: StreamList? = null,
     val nextStream: JsonObject? = null,
     val subtitles: List<AddonSubtitles> = emptyList(),
+    val videoParams: JsonObject? = null,
 )
 
 @Serializable
@@ -253,6 +254,8 @@ fun AddonSubtitles.readySubtitles(): List<Subtitle> {
 }
 
 fun AddonSubtitles.settled(): Boolean = content != null && content.type != "Loading"
+
+fun PlayerState.subtitlesSettled(): Boolean = (subtitles.isNotEmpty() || videoParams != null) && subtitles.all { it.settled() }
 
 fun MetaDetailsState.metaJson(): JsonObject? =
     metaItems.firstOrNull { it.content?.type == "Ready" }?.content?.content as? JsonObject
