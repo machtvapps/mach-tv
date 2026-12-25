@@ -62,6 +62,9 @@ fun SearchScreen(
     val returnRequester = remember { FocusRequester() }
     val lastFocus = rememberSaveable(saver = FocusMemorySaver) { FocusMemory() }
     val fromStrip = openedFromStrip(Section.Search)
+    fun suggest(text: String) {
+        if (text.isNotBlank()) core.dispatch(Action.Search(text, SUGGESTIONS), Field.LOCAL_SEARCH)
+    }
     fun search(text: String) {
         core.dispatch(Action.LoadCatalogsWithExtra(type = null, extra = listOf(ExtraValue("search", text))), Field.SEARCH)
         core.dispatch(Action.LoadCatalogRange(start = 0, end = SEARCH_RANGE_END), Field.SEARCH)
@@ -69,6 +72,9 @@ fun SearchScreen(
     LaunchedEffect(restarts) {
         if (core.localSearch.value?.ready != true) core.dispatch(Action.LoadLocalSearch, Field.LOCAL_SEARCH)
         if (core.search.value?.selected == null) submitted?.let(::search)
+    }
+    LaunchedEffect(restarts, local?.ready) {
+        if (local?.ready == true && local?.searchResults.orEmpty().isEmpty()) suggest(query)
     }
     LaunchedEffect(Unit) {
         withFrameNanos { }
@@ -93,7 +99,7 @@ fun SearchScreen(
                 value = query,
                 onValueChange = {
                     query = it
-                    if (it.isNotBlank()) core.dispatch(Action.Search(it, SUGGESTIONS), Field.LOCAL_SEARCH)
+                    suggest(it)
                 },
                 onDone = ::submit,
                 placeholder = "Search titles",
